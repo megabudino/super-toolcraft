@@ -43,3 +43,7 @@ platform/*.db
 platform/*.db-*
 platform/next-env.d.ts
 .vercel
+
+# Written by `next dev` (Next.js agent rules); regenerated on every run
+platform/AGENTS.md
+platform/CLAUDE.md
