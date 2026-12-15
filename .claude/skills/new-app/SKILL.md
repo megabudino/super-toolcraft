@@ -45,7 +45,7 @@ It must succeed and `platform/.app-builds/<slug>/index.html` must reference `/a/
 
 ## 5. Commit
 
-Commit `apps/<slug>` (including its `pnpm-lock.yaml` and `platform.json`) on the current branch. Don't push unless the user asks: a push to `main` deploys.
+Commit `apps/<slug>` (including its `pnpm-lock.yaml` and `platform.json`) on the current branch. Don't push unless the user asks. Client apps belong in the private deploy repo, not in the public platform repo (see `CLAUDE.md` → Git).
 
 ## 6. Tell the user
 

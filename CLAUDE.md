@@ -7,7 +7,7 @@
 | Path | Owner | Notes |
 |---|---|---|
 | `starter/`, `examples/*` | upstream (Toolcraft CLI syncs) | **Never edit.** They are templates for new apps and get rewritten by `chore: sync Toolcraft CLI …` commits. |
-| `apps/<slug>/` | us | One Toolcraft app per client project. Standalone Vite app + `platform.json`. |
+| `apps/<slug>/` | us | One Toolcraft app per client project. Standalone Vite app + `platform.json`. Empty in this public repo: client apps live in the private deploy repo (see Git). |
 | `platform/` | us | Next.js host: auth (Turso/libSQL + Drizzle), workspaces, admin, serves app builds at `/a/<slug>/`. |
 | `scripts/` (root) | us | `new-app.mjs`, `build-all.mjs`, `platform-init.mjs`, shared `platform-lib.mjs`. |
 | `README.md`, `PLATFORM.md` | us | Product overview and technical guide. They describe this project, not Toolcraft. |
@@ -38,5 +38,7 @@ Never scaffold by copying `starter/` by hand: `src/app/app-identity.ts` and othe
 
 ## Git
 
-- Work on a branch; the user pushes/deploys (a push to `main` deploys to Vercel).
+- Work on a branch; the user pushes and deploys.
+- This repo is public and holds only the platform. Client apps and the deployment live in a private repo (`super-toolcraft-private`, local `~/Documents/super-toolcraft-private`) that adds `apps/<slug>/` on top of this one and pulls it as the `public` remote (`git pull public main`). Develop the platform here, apps there; never commit a client app here.
+- Merge platform PRs with a merge commit or fast-forward, not a squash, so the private repo can keep pulling without conflicts.
 - Upstream sync (optional, only to refresh the templates): `git fetch upstream && git merge upstream/main`. Take theirs for `starter/` and `examples/`; keep ours for everything else (`README.md`, root files, `platform/`, `apps/`, `scripts/`).
