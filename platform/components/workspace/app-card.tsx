@@ -22,7 +22,7 @@ export function AppCard({ app, index = 0 }: { app: AppEntry; index?: number }) {
         <ArrowUpRightIcon
           aria-hidden
           weight="bold"
-          className="text-faint mt-1 size-3 shrink-0 transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-[color:var(--foreground)] group-focus-visible:text-[color:var(--foreground)]"
+          className="mt-1 size-3 shrink-0 text-[color:color-mix(in_oklab,var(--foreground)_40%,transparent)] transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-[color:var(--foreground)] group-focus-visible:text-[color:var(--foreground)]"
         />
       </div>
     </a>
