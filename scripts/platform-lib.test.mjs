@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { parseArgs, readAppIdentity, readPlatformConfig, SLUG_PATTERN, toTitle, validateApps } from "./platform-lib.mjs";
+import { findAppCover, parseArgs, readAppIdentity, readPlatformConfig, SLUG_PATTERN, toTitle, validateApps } from "./platform-lib.mjs";
 import { resolveTemplate } from "./new-app.mjs";
 
 function makeApp(root, slug, { id = slug, platform } = {}) {
@@ -61,4 +61,13 @@ test("resolveTemplate finds examples and apps, rejects unknown", () => {
   assert.equal(resolveTemplate("starter", root), undefined);
   assert.equal(resolveTemplate("neon-globe", root), path.join(root, "examples/neon-globe"));
   assert.throws(() => resolveTemplate("missing", root), /not found/);
+});
+
+test("findAppCover picks the first cover image", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cover-"));
+  assert.equal(findAppCover(dir), null);
+  fs.writeFileSync(path.join(dir, "cover.png"), "x");
+  assert.equal(findAppCover(dir), path.join(dir, "cover.png"));
+  fs.writeFileSync(path.join(dir, "cover.webp"), "x");
+  assert.equal(findAppCover(dir), path.join(dir, "cover.webp"));
 });

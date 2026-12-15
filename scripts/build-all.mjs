@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 
 import { needsRouterBasepath, writeLegacyViteConfig } from "./legacy-router.mjs";
-import { listApps, parseArgs, readAppIdentity, readPlatformConfig, validateApps } from "./platform-lib.mjs";
+import { findAppCover, listApps, parseArgs, readAppIdentity, readPlatformConfig, validateApps } from "./platform-lib.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appsDir = path.join(repoRoot, "apps");
@@ -40,6 +40,22 @@ export async function bundleAppTool(appDir, outFile) {
     logLevel: "warning",
   });
   return true;
+}
+
+/**
+ * Copies apps/<slug>/cover.* next to the build, where /a/<slug>/ serves it with the app's access
+ * rules. Returns the manifest field, versioned by content so browsers refetch a new cover.
+ */
+function copyCover(appDir, slug) {
+  const source = findAppCover(appDir);
+  const targetDir = path.join(outDir, slug);
+  for (const file of fs.readdirSync(targetDir)) if (file.startsWith("__cover.")) fs.rmSync(path.join(targetDir, file));
+  if (!source) return {};
+  const name = `__cover${path.extname(source).toLowerCase()}`;
+  const bytes = fs.readFileSync(source);
+  fs.writeFileSync(path.join(targetDir, name), bytes);
+  const version = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+  return { cover: `/a/${slug}/${name}?v=${version}` };
 }
 
 function run(command, args, cwd) {
@@ -98,7 +114,7 @@ async function main() {
     .filter((slug) => fs.existsSync(path.join(outDir, slug, "index.html")))
     .map((slug) => {
       const appDir = path.join(appsDir, slug);
-      return { slug, identity: readAppIdentity(appDir).id ?? slug, ...readPlatformConfig(appDir, slug) };
+      return { slug, identity: readAppIdentity(appDir).id ?? slug, ...readPlatformConfig(appDir, slug), ...copyCover(appDir, slug) };
     });
   // Tool bundles are part of the hash, so the platform reloads them after a rebuild.
   const hasher = crypto.createHash("sha256").update(JSON.stringify(apps));

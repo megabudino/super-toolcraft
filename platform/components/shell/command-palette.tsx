@@ -46,7 +46,7 @@ export function CommandPalette() {
           group: "Apps",
           label: app.title,
           hint: workspace.name,
-          icon: <AppCover seed={app.slug} title={app.title} compact className="size-5 rounded-[5px]" />,
+          icon: <AppCover seed={app.slug} title={app.title} src={app.cover} compact className="size-5 rounded-[5px]" />,
           run: () => {
             window.location.href = `/a/${app.slug}`;
           },

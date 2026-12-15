@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toaster";
 import { Tooltip } from "@/components/ui/tooltip";
 
-export type CatalogApp = { slug: string; title: string; description: string; source: "manifest" | "admin" | null };
+export type CatalogApp = { slug: string; title: string; description: string; cover?: string; source: "manifest" | "admin" | null };
 
 export function ManageAppsDialog({ workspaceId, workspaceName, apps }: { workspaceId: string; workspaceName: string; apps: CatalogApp[] }) {
   const [, startTransition] = useTransition();
@@ -33,7 +33,7 @@ export function ManageAppsDialog({ workspaceId, workspaceName, apps }: { workspa
               const locked = app.source === "manifest";
               return (
                 <li key={app.slug} className="hover-fill flex items-center gap-3 rounded-lg px-1 py-1.5">
-                  <AppCover seed={app.slug} title={app.title} compact className="size-8 shrink-0 rounded-md" />
+                  <AppCover seed={app.slug} title={app.title} src={app.cover} compact className="size-8 shrink-0 rounded-md" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium">{app.title}</p>
                     <p className="text-faint truncate font-mono text-[11px]">/a/{app.slug}</p>

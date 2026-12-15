@@ -12,16 +12,18 @@ export function AppCard({ app, index = 0 }: { app: AppEntry; index?: number }) {
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
     >
       <div className="p-1.5 pb-0">
-        <AppCover seed={app.slug} title={app.title} className="aspect-[16/9] rounded-lg transition-[filter] duration-300 group-hover:brightness-110" />
+        <AppCover seed={app.slug} title={app.title} src={app.cover} className="aspect-[16/9] rounded-lg transition-[filter] duration-300 group-hover:brightness-110" />
       </div>
       <div className="flex items-start gap-2 px-3 pt-2.5 pb-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{app.title}</p>
           <p className="text-faint mt-0.5 line-clamp-2 min-h-8 text-xs leading-4">{app.description || `/a/${app.slug}`}</p>
         </div>
-        <span className="text-faint mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors group-hover:bg-[color:var(--primary)] group-hover:text-[color:var(--primary-foreground)]">
-          <ArrowUpRightIcon weight="bold" className="size-3" />
-        </span>
+        <ArrowUpRightIcon
+          aria-hidden
+          weight="bold"
+          className="text-faint mt-1 size-3 shrink-0 transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-[color:var(--foreground)] group-focus-visible:text-[color:var(--foreground)]"
+        />
       </div>
     </a>
   );

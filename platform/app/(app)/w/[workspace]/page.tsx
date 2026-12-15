@@ -31,7 +31,7 @@ export default async function WorkspaceAppsPage({ params }: Params) {
       db.select({ userId: schema.workspaceMembers.userId }).from(schema.workspaceMembers).where(eq(schema.workspaceMembers.workspaceId, workspace.id)),
     ]);
     const sourceBySlug = new Map(assignments.map((row) => [row.appSlug, row.source]));
-    catalog = manifest.apps.map((app) => ({ slug: app.slug, title: app.title, description: app.description, source: sourceBySlug.get(app.slug) ?? null }));
+    catalog = manifest.apps.map((app) => ({ slug: app.slug, title: app.title, description: app.description, cover: app.cover, source: sourceBySlug.get(app.slug) ?? null }));
     memberCount = members.length;
   }
 

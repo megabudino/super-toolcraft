@@ -13,6 +13,8 @@ export type AppEntry = {
   title: string;
   description: string;
   workspaces: string[];
+  /** URL of apps/<slug>/cover.*, served behind /a/<slug>/. Missing: generated cover. */
+  cover?: string;
 };
 
 type Manifest = { hash: string; apps: AppEntry[] };

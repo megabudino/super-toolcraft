@@ -60,6 +60,13 @@ export function readPlatformConfig(appDir, slug) {
   };
 }
 
+const COVER_NAMES = ["cover.webp", "cover.png", "cover.jpg", "cover.jpeg", "cover.avif"];
+
+/** Optional card image of an app: apps/<slug>/cover.{webp,png,jpg,jpeg,avif}. */
+export function findAppCover(appDir) {
+  return COVER_NAMES.map((name) => path.join(appDir, name)).find((file) => fs.existsSync(file)) ?? null;
+}
+
 export function listApps(appsDir) {
   if (!fs.existsSync(appsDir)) return [];
   return fs

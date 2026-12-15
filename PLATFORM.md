@@ -45,13 +45,15 @@ cd apps/<slug> && pnpm dev
 ```
 Assignments declared here are synced on every deploy and locked in **Manage apps**. Assignments added from there are kept separately.
 
+Optional `apps/<slug>/cover.webp` (or `.png`, `.jpg`, `.avif`): the image on the app's card, in the command palette and in **Manage apps**. Without it the card gets a generated gradient. Use 16:9, about 800×450, showing the app's output at roughly 1:1 (a crop of the real app is ideal; shrinking a whole screenshot loses detail). It is served behind `/a/<slug>/`, so only people with access to the app can load it.
+
 ## Interface
 
 The platform looks like the apps it hosts: same dark theme tokens (from `toolcraft/runtime/styles.css`), Inter, Phosphor icons, Base UI primitives and translucent floating panels on the dotted canvas.
 
 - **Sidebar**: workspace switcher, the current workspace's Apps / Members / Settings, your other workspaces, Agents, and (for admins) People and Invite.
 - **⌘K**: search apps, workspaces and actions from anywhere.
-- **Apps**: cards with a generated cover; admins use **Manage apps** to toggle deployed apps for the workspace.
+- **Apps**: cards with the app's cover (or a generated one); admins use **Manage apps** to toggle deployed apps for the workspace.
 - **Invites**: a dialog that creates the link and copies it, alone or with a ready-to-send message.
 - **Inside an app**: a small "Your apps" pill (top left, collapses to an icon) takes you back to the last workspace.
 - The name in the UI comes from `NEXT_PUBLIC_PLATFORM_NAME` (default "Super Toolcraft").
