@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const createdAt = () =>
   integer("created_at", { mode: "timestamp_ms" })
@@ -53,6 +53,9 @@ export const workspaces = sqliteTable("workspaces", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
+  /** Workspace image: a 256×256 WebP re-encoded by the platform (lib/workspace-icon.ts). */
+  icon: blob("icon", { mode: "buffer" }),
+  iconUpdatedAt: integer("icon_updated_at", { mode: "timestamp_ms" }),
   createdAt: createdAt(),
 });
 

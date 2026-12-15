@@ -52,7 +52,7 @@ function WorkspaceSwitcher() {
   return (
     <Menu>
       <MenuTrigger className="hover-fill data-popup-open:bg-fill flex h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left outline-none">
-        {current ? <Avatar name={current.name} seed={current.slug} square /> : <LogoMark />}
+        {current ? <Avatar name={current.name} seed={current.slug} src={current.icon} square /> : <LogoMark />}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold tracking-tight">{current?.name ?? PLATFORM_NAME}</span>
           <span className="text-faint block truncate text-[11px]">
@@ -65,7 +65,7 @@ function WorkspaceSwitcher() {
         <MenuLabel>Workspaces</MenuLabel>
         {workspaces.map((workspace) => (
           <MenuItem key={workspace.id} onClick={() => router.push(`/w/${workspace.slug}`)}>
-            <Avatar name={workspace.name} seed={workspace.slug} size="sm" square />
+            <Avatar name={workspace.name} seed={workspace.slug} src={workspace.icon} size="sm" square />
             <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
             {workspace.id === current?.id ? <CheckIcon weight="bold" /> : null}
           </MenuItem>
@@ -156,7 +156,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               <NavItem
                 key={workspace.id}
                 href={`/w/${workspace.slug}`}
-                icon={<Avatar name={workspace.name} seed={workspace.slug} size="xs" square />}
+                icon={<Avatar name={workspace.name} seed={workspace.slug} src={workspace.icon} size="xs" square />}
                 active={false}
                 trailing={workspace.id === current?.id ? <span className="size-1.5 rounded-full bg-[color:var(--link)]" /> : null}
               >

@@ -54,6 +54,7 @@ The platform looks like the apps it hosts: same dark theme tokens (from `toolcra
 - **Sidebar**: workspace switcher, the current workspace's Apps / Members / Settings, your other workspaces, Agents, and (for admins) People and Invite.
 - **⌘K**: search apps, workspaces and actions from anywhere.
 - **Apps**: cards with the app's cover (or a generated one); admins use **Manage apps** to toggle deployed apps for the workspace.
+- **Workspace image**: admins upload it in the workspace's **Settings**. It is cropped to a square and re-encoded as a 256×256 WebP stored in the database, shown in the sidebar, ⌘K and invite pages, and served at `/w/<slug>/icon` to members and admins only.
 - **Invites**: a dialog that creates the link and copies it, alone or with a ready-to-send message.
 - **Inside an app**: a small "Your apps" pill (top left, collapses to an icon) takes you back to the last workspace.
 - The name in the UI comes from `NEXT_PUBLIC_PLATFORM_NAME` (default "Super Toolcraft").

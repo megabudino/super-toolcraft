@@ -1,0 +1,2 @@
+ALTER TABLE `workspaces` ADD `icon` blob;--> statement-breakpoint
+ALTER TABLE `workspaces` ADD `icon_updated_at` integer;

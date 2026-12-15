@@ -20,8 +20,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ works
 
   return (
     <>
-      <PageHeader title="Settings" description="Name, app assignment and deletion of this workspace." />
-      <WorkspaceSettings key={workspace.name} workspace={{ id: workspace.id, slug: workspace.slug, name: workspace.name }} lockedByManifest={Boolean(manifestRow)} />
+      <PageHeader title="Settings" description="Image, name, app assignment and deletion of this workspace." />
+      <WorkspaceSettings key={workspace.name} workspace={{ id: workspace.id, slug: workspace.slug, name: workspace.name, icon: workspace.icon }} lockedByManifest={Boolean(manifestRow)} />
     </>
   );
 }

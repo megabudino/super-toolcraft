@@ -6,6 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db/client";
 
 import type { SessionUser } from "./auth/session";
+import { workspaceIconUrl } from "./workspace-icon";
 
 export type AppEntry = {
   slug: string;
@@ -129,6 +130,8 @@ export type WorkspaceWithApps = {
   id: string;
   slug: string;
   name: string;
+  /** URL of the workspace image, or null (initials). */
+  icon: string | null;
   apps: AppEntry[];
 };
 
@@ -137,10 +140,12 @@ export async function listWorkspacesForUser(user: SessionUser): Promise<Workspac
   const manifest = await readManifest();
   const appsBySlug = new Map(manifest.apps.map((app) => [app.slug, app]));
 
+  // Never select the icon bytes here: this runs on every page. The image has its own route.
+  const columns = { id: schema.workspaces.id, slug: schema.workspaces.slug, name: schema.workspaces.name, iconUpdatedAt: schema.workspaces.iconUpdatedAt };
   const workspaceRows = user.isAdmin
-    ? await db.select().from(schema.workspaces).orderBy(schema.workspaces.name)
+    ? await db.select(columns).from(schema.workspaces).orderBy(schema.workspaces.name)
     : await db
-        .select({ id: schema.workspaces.id, slug: schema.workspaces.slug, name: schema.workspaces.name, createdAt: schema.workspaces.createdAt })
+        .select(columns)
         .from(schema.workspaces)
         .innerJoin(schema.workspaceMembers, eq(schema.workspaceMembers.workspaceId, schema.workspaces.id))
         .where(eq(schema.workspaceMembers.userId, user.id))
@@ -166,6 +171,7 @@ export async function listWorkspacesForUser(user: SessionUser): Promise<Workspac
     id: row.id,
     slug: row.slug,
     name: row.name,
+    icon: workspaceIconUrl(row.slug, row.iconUpdatedAt),
     apps: assignments
       .filter((assignment) => assignment.workspaceId === row.id)
       .map((assignment) => appsBySlug.get(assignment.appSlug))

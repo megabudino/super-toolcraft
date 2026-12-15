@@ -52,7 +52,7 @@ export default async function InvitePage({
 
   const header = (
     <div className="flex items-center gap-3">
-      {workspace ? <Avatar name={workspace.name} seed={workspace.slug} size="lg" square /> : <LogoMark className="size-9 gap-[3px] rounded-lg p-2" />}
+      {workspace ? <Avatar name={workspace.name} seed={workspace.slug} src={workspace.icon ? `data:image/webp;base64,${Buffer.from(workspace.icon).toString("base64")}` : null} size="lg" square /> : <LogoMark className="size-9 gap-[3px] rounded-lg p-2" />}
       <div className="min-w-0">
         <p className="text-faint text-[11px] font-medium tracking-wide uppercase">Invitation</p>
         <p className="truncate text-[13px] font-medium">{targetName}</p>

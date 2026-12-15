@@ -12,7 +12,9 @@ import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelHeader, PanelSeparator } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toaster";
 
-export function WorkspaceSettings({ workspace, lockedByManifest }: { workspace: { id: string; slug: string; name: string }; lockedByManifest: boolean }) {
+import { WorkspaceIconField } from "./workspace-icon-field";
+
+export function WorkspaceSettings({ workspace, lockedByManifest }: { workspace: { id: string; slug: string; name: string; icon: string | null }; lockedByManifest: boolean }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [name, setName] = useState(workspace.name);
@@ -34,6 +36,9 @@ export function WorkspaceSettings({ workspace, lockedByManifest }: { workspace: 
             });
           }}
         >
+          <Field label="Image">
+            <WorkspaceIconField workspace={workspace} />
+          </Field>
           <Field label="Name" htmlFor="name">
             <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
           </Field>

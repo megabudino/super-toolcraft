@@ -1,5 +1,5 @@
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/ssr";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 
 import { db, schema } from "@/db/client";
@@ -19,20 +19,32 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: workspace.name };
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export default async function WorkspaceAppsPage({ params }: Params) {
   const { user, workspace } = await getWorkspaceOr404((await params).workspace);
 
   let catalog: CatalogApp[] = [];
   let memberCount = 0;
+  // Administrators open every workspace without being members: count them apart.
+  let adminCount = 0;
   if (user.isAdmin) {
-    const [manifest, assignments, members] = await Promise.all([
+    const [manifest, assignments, members, admins] = await Promise.all([
       readManifest(),
       db.select().from(schema.workspaceApps).where(eq(schema.workspaceApps.workspaceId, workspace.id)),
-      db.select({ userId: schema.workspaceMembers.userId }).from(schema.workspaceMembers).where(eq(schema.workspaceMembers.workspaceId, workspace.id)),
+      db
+        .select({ userId: schema.workspaceMembers.userId })
+        .from(schema.workspaceMembers)
+        .innerJoin(schema.users, eq(schema.users.id, schema.workspaceMembers.userId))
+        .where(and(eq(schema.workspaceMembers.workspaceId, workspace.id), eq(schema.users.isAdmin, false), isNull(schema.users.disabledAt))),
+      db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.isAdmin, true), isNull(schema.users.disabledAt))),
     ]);
     const sourceBySlug = new Map(assignments.map((row) => [row.appSlug, row.source]));
     catalog = manifest.apps.map((app) => ({ slug: app.slug, title: app.title, description: app.description, cover: app.cover, source: sourceBySlug.get(app.slug) ?? null }));
     memberCount = members.length;
+    adminCount = admins.length;
   }
 
   const actions = user.isAdmin ? (
@@ -47,13 +59,17 @@ export default async function WorkspaceAppsPage({ params }: Params) {
       <PageHeader
         eyebrow={
           <>
-            <Avatar name={workspace.name} seed={workspace.slug} size="xs" square /> Workspace
+            <Avatar name={workspace.name} seed={workspace.slug} src={workspace.icon} size="xs" square /> Workspace
           </>
         }
         title={workspace.name}
         description={
           user.isAdmin
-            ? `${workspace.apps.length} ${workspace.apps.length === 1 ? "app" : "apps"} · ${memberCount} ${memberCount === 1 ? "member" : "members"}`
+            ? [
+                plural(workspace.apps.length, "app"),
+                plural(memberCount, "member"),
+                plural(adminCount, "admin"),
+              ].join(" · ")
             : "Pick an app to open it. Your work is saved in this browser."
         }
         actions={actions}

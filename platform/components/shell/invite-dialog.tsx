@@ -112,14 +112,14 @@ function InviteForm({ initialWorkspaceId }: { initialWorkspaceId: string | null 
       <Field label="Workspace">
         <Menu>
           <MenuTrigger className="flex h-8 w-full items-center gap-2 rounded-lg border border-[color:color-mix(in_oklab,var(--border)_12%,transparent)] bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] px-2 text-left text-[13px] outline-none hover:border-[color:color-mix(in_oklab,var(--border)_20%,transparent)] data-popup-open:border-[color:color-mix(in_oklab,var(--border)_30%,transparent)]">
-            {workspace ? <Avatar name={workspace.name} seed={workspace.slug} size="xs" square /> : null}
+            {workspace ? <Avatar name={workspace.name} seed={workspace.slug} src={workspace.icon} size="xs" square /> : null}
             <span className={cn("min-w-0 flex-1 truncate", !workspace && "text-faint")}>{workspace?.name ?? "No workspace (administrators only)"}</span>
             <CaretDownIcon className="text-faint size-3" />
           </MenuTrigger>
           <MenuContent className="w-(--anchor-width)">
             {workspaces.map((entry) => (
               <MenuItem key={entry.id} onClick={() => setWorkspaceId(entry.id)}>
-                <Avatar name={entry.name} seed={entry.slug} size="xs" square />
+                <Avatar name={entry.name} seed={entry.slug} src={entry.icon} size="xs" square />
                 <span className="flex-1 truncate">{entry.name}</span>
                 {entry.id === workspaceId ? <CheckIcon weight="bold" /> : null}
               </MenuItem>

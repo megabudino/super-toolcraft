@@ -12,6 +12,7 @@ import { isValidEmail, normalizeEmail } from "@/lib/auth/tokens";
 import { createInvite } from "@/lib/invites";
 import { revokeAllUserGrants, revokeUserGrant } from "@/lib/oauth/grants";
 import { SLUG_PATTERN } from "@/lib/slug";
+import { normalizeWorkspaceIcon, WorkspaceIconError } from "@/lib/workspace-icon";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -49,6 +50,29 @@ export async function renameWorkspace(input: { workspaceId: string; name: string
   const name = input.name.trim();
   if (!name) return { ok: false, error: "The name can't be empty." };
   await db.update(schema.workspaces).set({ name }).where(eq(schema.workspaces.id, input.workspaceId));
+  refresh();
+  return { ok: true };
+}
+
+/** Sets the workspace image from a FormData with "workspaceId" and "icon" (a File), or removes it when "icon" is missing. */
+export async function setWorkspaceIcon(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const workspaceId = form.get("workspaceId");
+  if (typeof workspaceId !== "string" || !workspaceId) return { ok: false, error: "Missing workspace." };
+  const file = form.get("icon");
+  let icon: Buffer | null = null;
+  if (file instanceof File) {
+    try {
+      icon = await normalizeWorkspaceIcon(file);
+    } catch (error) {
+      if (error instanceof WorkspaceIconError) return { ok: false, error: error.message };
+      throw error;
+    }
+  }
+  await db
+    .update(schema.workspaces)
+    .set({ icon, iconUpdatedAt: icon ? new Date() : null })
+    .where(eq(schema.workspaces.id, workspaceId));
   refresh();
   return { ok: true };
 }

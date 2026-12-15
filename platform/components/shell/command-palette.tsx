@@ -58,7 +58,7 @@ export function CommandPalette() {
       group: "Workspaces",
       label: workspace.name,
       hint: `${workspace.apps.length} ${workspace.apps.length === 1 ? "app" : "apps"}`,
-      icon: <Avatar name={workspace.name} seed={workspace.slug} size="sm" square />,
+      icon: <Avatar name={workspace.name} seed={workspace.slug} src={workspace.icon} size="sm" square />,
       run: () => router.push(`/w/${workspace.slug}`),
     }));
     const actions: Item[] = user.isAdmin
