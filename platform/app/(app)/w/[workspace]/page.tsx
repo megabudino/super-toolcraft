@@ -27,9 +27,8 @@ export default async function WorkspaceAppsPage({ params }: Params) {
   const { user, workspace } = await getWorkspaceOr404((await params).workspace);
 
   let catalog: CatalogApp[] = [];
-  let memberCount = 0;
-  // Administrators open every workspace without being members: count them apart.
-  let adminCount = 0;
+  // Everyone who can open the workspace: its members plus the administrators, who see every workspace.
+  let peopleCount = 0;
   if (user.isAdmin) {
     const [manifest, assignments, members, admins] = await Promise.all([
       readManifest(),
@@ -38,13 +37,12 @@ export default async function WorkspaceAppsPage({ params }: Params) {
         .select({ userId: schema.workspaceMembers.userId })
         .from(schema.workspaceMembers)
         .innerJoin(schema.users, eq(schema.users.id, schema.workspaceMembers.userId))
-        .where(and(eq(schema.workspaceMembers.workspaceId, workspace.id), eq(schema.users.isAdmin, false), isNull(schema.users.disabledAt))),
-      db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.isAdmin, true), isNull(schema.users.disabledAt))),
+        .where(and(eq(schema.workspaceMembers.workspaceId, workspace.id), isNull(schema.users.disabledAt))),
+      db.select({ userId: schema.users.id }).from(schema.users).where(and(eq(schema.users.isAdmin, true), isNull(schema.users.disabledAt))),
     ]);
     const sourceBySlug = new Map(assignments.map((row) => [row.appSlug, row.source]));
     catalog = manifest.apps.map((app) => ({ slug: app.slug, title: app.title, description: app.description, cover: app.cover, source: sourceBySlug.get(app.slug) ?? null }));
-    memberCount = members.length;
-    adminCount = admins.length;
+    peopleCount = new Set([...members, ...admins].map((row) => row.userId)).size;
   }
 
   const actions = user.isAdmin ? (
@@ -65,11 +63,7 @@ export default async function WorkspaceAppsPage({ params }: Params) {
         title={workspace.name}
         description={
           user.isAdmin
-            ? [
-                plural(workspace.apps.length, "app"),
-                plural(memberCount, "member"),
-                plural(adminCount, "admin"),
-              ].join(" · ")
+            ? `${plural(workspace.apps.length, "app")} · ${peopleCount} ${peopleCount === 1 ? "person" : "people"}`
             : "Pick an app to open it. Your work is saved in this browser."
         }
         actions={actions}
