@@ -5,6 +5,7 @@ import {
   CheckIcon,
   GearSixIcon,
   MagnifyingGlassIcon,
+  PlugsIcon,
   PlusIcon,
   SignOutIcon,
   SquaresFourIcon,
@@ -165,6 +166,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         </>
       ) : null}
+
+      <PanelSeparator className="mx-1 my-1" />
+      <div className="grid gap-0.5">
+        <NavItem href="/agents" icon={<PlugsIcon />} active={pathname.startsWith("/agents")}>
+          Agents
+        </NavItem>
+      </div>
 
       {user.isAdmin ? (
         <>

@@ -6,10 +6,11 @@ import { headers } from "next/headers";
 
 import { db, schema } from "@/db/client";
 import { getApp } from "@/lib/apps";
-import { requireAdmin } from "@/lib/auth/guards";
+import { requireAdmin, requireUser } from "@/lib/auth/guards";
 import { invalidateUserSessions } from "@/lib/auth/session";
 import { isValidEmail, normalizeEmail } from "@/lib/auth/tokens";
 import { createInvite } from "@/lib/invites";
+import { revokeAllUserGrants, revokeUserGrant } from "@/lib/oauth/grants";
 import { SLUG_PATTERN } from "@/lib/slug";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -126,7 +127,10 @@ export async function setUserDisabled(input: { userId: string; disabled: boolean
   const admin = await requireAdmin();
   if (input.userId === admin.id) return { ok: false, error: "You can't disable your own account." };
   await db.update(schema.users).set({ disabledAt: input.disabled ? new Date() : null }).where(eq(schema.users.id, input.userId));
-  if (input.disabled) await invalidateUserSessions(input.userId);
+  if (input.disabled) {
+    await invalidateUserSessions(input.userId);
+    await revokeAllUserGrants(input.userId);
+  }
   refresh();
   return { ok: true };
 }
@@ -136,5 +140,13 @@ export async function setUserAdmin(input: { userId: string; isAdmin: boolean }):
   if (input.userId === admin.id) return { ok: false, error: "You can't change your own role." };
   await db.update(schema.users).set({ isAdmin: input.isAdmin }).where(eq(schema.users.id, input.userId));
   refresh();
+  return { ok: true };
+}
+
+/** Any user can disconnect their own agents (Connected agents page). */
+export async function disconnectAgent(input: { grantId: string }): Promise<ActionResult> {
+  const user = await requireUser();
+  if (!(await revokeUserGrant(user.id, input.grantId))) return { ok: false, error: "This connection no longer exists." };
+  revalidatePath("/agents");
   return { ok: true };
 }

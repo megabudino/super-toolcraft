@@ -24,6 +24,7 @@ Never scaffold by copying `starter/` by hand: `src/app/app-identity.ts` and othe
 - `cd apps/<slug>` and follow **that app's `AGENTS.md`** (read it and `docs/toolcraft/workflow.md` before editing). Its rules on protected files, verification tiers and product-owned files all apply.
 - Dev server: `pnpm dev` inside the app (standalone, as upstream intends). The platform is not needed to develop an app.
 - `apps/<slug>/platform.json` is ours: `{ "title", "description", "workspaces": ["<workspace-slug>"] }`. Declared workspaces are created automatically and the app is assigned to them on the next deploy.
+- Optional MCP tools for agents: `apps/<slug>/tool/index.ts` exporting `tools: AppTool[]` (contract in `platform/lib/mcp/app-tool-contract.ts`, guide in `PLATFORM.md` → "App tools"). It lives outside `src/`, runs on Node (no DOM/WebGL/Toolcraft runtime imports) and reuses the app's pure modules; `pnpm build:apps` bundles it.
 - Storage is namespaced per slug by the platform (`app:<slug>:` prefix injected into `index.html`), so apps never need to change persistence code.
 
 ## Platform
@@ -31,7 +32,7 @@ Never scaffold by copying `starter/` by hand: `src/app/app-identity.ts` and othe
 - Local: `pnpm install`, `pnpm platform:init` (writes `platform/.env.local`, runs migrations), `pnpm build:apps`, `pnpm dev` → http://localhost:3100.
 - Tests: `pnpm test` (root script tests + `platform` vitest). Typecheck: `pnpm --filter platform typecheck`.
 - Schema changes: edit `platform/db/schema.ts`, then `pnpm --filter platform db:generate --name <change>`; migrations run on every deploy.
-- Auth code (`platform/lib/auth/**`, `platform/proxy.ts`, `platform/app/a/**`, `platform/app/setup/**`, `platform/app/invite/**`) is security-sensitive: change it only when explicitly asked, and keep the tests in `platform/tests/` passing.
+- Auth code (`platform/lib/auth/**`, `platform/lib/oauth/**`, `platform/lib/mcp/**`, `platform/proxy.ts`, `platform/app/a/**`, `platform/app/mcp/**`, `platform/app/oauth/**`, `platform/app/auth/**`, `platform/app/.well-known/**`, `platform/app/(auth)/**`) is security-sensitive: change it only when explicitly asked, and keep the tests in `platform/tests/` passing.
 - UI: keep it consistent with the Toolcraft apps. Tokens in `platform/app/globals.css` mirror `starter/src/toolcraft/runtime/styles.css` (dark theme); primitives in `platform/components/ui/` mirror `toolcraft/ui` (button variants, input, panel surface, dialog, menu, switch). Reuse them instead of new styles; don't import from `apps/` or `starter/`.
 - There is intentionally **no sign-up route**. Accounts come from `/setup` (first admin, needs `SETUP_TOKEN`) or invite links created from a workspace (**Invite**) or from **People**.
 

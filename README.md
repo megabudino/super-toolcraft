@@ -23,6 +23,8 @@ Super Toolcraft hosts all your apps in a **single deployment**, behind an **invi
 - **Invite-only access.** The first time the instance runs, `/setup` creates the administrator. There is no sign-up page: everyone else joins through single-use invite links.
 - **Workspaces.** A workspace groups apps and people, typically one per client. Members see only the apps of the workspaces they belong to; administrators see everything.
 - **Apps stay private.** App files are never public: they are served only after checking the session and the workspace membership. App data stays in the user's browser, isolated per app.
+- **Single sign-on.** Optionally sign in with your OpenID Connect provider (Authentik, Keycloak, Google…), still invite-only.
+- **Agents.** The platform is an MCP server with OAuth: connect Claude, ChatGPT or Cursor and let them use the tools your apps expose, such as "dither this image".
 - **Consistent interface.** The dashboard uses the same design language as the apps: dark canvas, floating panels, ⌘K search, and a "Your apps" button inside every app to get back.
 
 ## Getting started
@@ -93,8 +95,9 @@ Invite links work once and expire after 7 days. If the person already has an acc
 |---|---|
 | `platform/` | Next.js host: login, setup, invites, dashboard, admin, and the protected `/a/<slug>/` route |
 | `platform/db/` | Drizzle schema and migrations (Turso / libSQL) |
-| `platform/lib/auth/` | Passwords (scrypt), sessions, guards, rate limiting |
-| `apps/<slug>/` | One standalone app per project, plus its `platform.json` |
+| `platform/lib/auth/` | Passwords (scrypt), sessions, SSO (OIDC), guards, rate limiting |
+| `platform/lib/oauth/`, `platform/lib/mcp/` | OAuth 2.1 authorization server and the MCP endpoint for agents |
+| `apps/<slug>/` | One standalone app per project, plus its `platform.json` and optional `tool/` (MCP tools) |
 | `scripts/` | `new-app`, `build-all`, `platform-init` |
 | `starter/`, `examples/` | Templates new apps are created from (don't edit them directly) |
 | `.claude/skills/` | `/new-app` and `/setup-platform` |

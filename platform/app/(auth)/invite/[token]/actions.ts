@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { isPasswordLoginEnabled } from "@/lib/auth/oidc";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "@/lib/auth/password";
 import { consumeRateLimit } from "@/lib/auth/rate-limit";
 import { createSession, getCurrentUser, setSessionCookie } from "@/lib/auth/session";
@@ -33,6 +34,7 @@ export async function acceptInvite(_state: FormState, formData: FormData): Promi
   const mode = formData.get("mode") === "existing" ? "existing" : "new";
   const found = await findValidInvite(token);
   if (!found) return INVALID;
+  if (!isPasswordLoginEnabled()) return { error: "Password sign-in is turned off. Use single sign-on." };
   if (!(await consumeRateLimit(`invite:${await clientIp()}`, 20))) return { error: "Too many attempts. Try again later." };
 
   const email = normalizeEmail(found.invite.email ?? String(formData.get("email") ?? ""));

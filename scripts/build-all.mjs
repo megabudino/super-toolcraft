@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Builds every apps/<slug> under the /a/<slug>/ base path, collects the output in
-// platform/.app-builds/<slug>/ with a manifest.json, then builds the platform.
+// platform/.app-builds/<slug>/ with a manifest.json, bundles the optional server-side
+// MCP tools (apps/<slug>/tool/index.ts) into platform/.app-tools/<slug>.mjs, then
+// builds the platform.
 //
 // Usage: node scripts/build-all.mjs [--apps-only] [--only <slug>]
 import { spawnSync } from "node:child_process";
@@ -9,11 +11,35 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import * as esbuild from "esbuild";
+
 import { listApps, parseArgs, readAppIdentity, readPlatformConfig, validateApps } from "./platform-lib.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appsDir = path.join(repoRoot, "apps");
 const outDir = path.join(repoRoot, "platform", ".app-builds");
+const toolsOutDir = path.join(repoRoot, "platform", ".app-tools");
+const TOOL_ENTRY = path.join("tool", "index.ts");
+
+/** Bundles apps/<slug>/tool/index.ts (if present) into a self-contained ESM module for Node. */
+export async function bundleAppTool(appDir, outFile) {
+  const entry = path.join(appDir, TOOL_ENTRY);
+  fs.rmSync(outFile, { force: true });
+  if (!fs.existsSync(entry)) return false;
+  await esbuild.build({
+    entryPoints: [entry],
+    outfile: outFile,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node20",
+    // The app's "@/..." alias, so tools can reuse pure modules from src/.
+    alias: { "@": path.join(appDir, "src") },
+    legalComments: "none",
+    logLevel: "warning",
+  });
+  return true;
+}
 
 function run(command, args, cwd) {
   console.log(`\n$ ${command} ${args.join(" ")}  (${path.relative(repoRoot, cwd) || "."})`);
@@ -24,7 +50,7 @@ function run(command, args, cwd) {
   }
 }
 
-function main() {
+async function main() {
   const { options } = parseArgs(process.argv.slice(2), { boolean: ["apps-only"] });
   const { errors, warnings } = validateApps(appsDir);
   warnings.forEach((warning) => console.warn(`warning: ${warning}`));
@@ -41,19 +67,24 @@ function main() {
   }
 
   fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(toolsOutDir, { recursive: true });
   for (const slug of slugs) {
     const appDir = path.join(appsDir, slug);
     run("npm", ["run", "build", "--", "--base", `/a/${slug}/`], appDir);
     const target = path.join(outDir, slug);
     fs.rmSync(target, { recursive: true, force: true });
     fs.cpSync(path.join(appDir, "dist"), target, { recursive: true });
+    if (await bundleAppTool(appDir, path.join(toolsOutDir, `${slug}.mjs`))) console.log(`tools: apps/${slug}/${TOOL_ENTRY} → platform/.app-tools/${slug}.mjs`);
   }
 
-  // Drop builds of apps that no longer exist.
+  // Drop builds and tools of apps that no longer exist.
   for (const entry of fs.readdirSync(outDir, { withFileTypes: true })) {
     if (entry.isDirectory() && !allSlugs.includes(entry.name)) {
       fs.rmSync(path.join(outDir, entry.name), { recursive: true, force: true });
     }
+  }
+  for (const file of fs.readdirSync(toolsOutDir)) {
+    if (!allSlugs.includes(file.replace(/\.mjs$/, ""))) fs.rmSync(path.join(toolsOutDir, file), { force: true });
   }
 
   const apps = allSlugs
@@ -62,11 +93,17 @@ function main() {
       const appDir = path.join(appsDir, slug);
       return { slug, identity: readAppIdentity(appDir).id ?? slug, ...readPlatformConfig(appDir, slug) };
     });
-  const hash = crypto.createHash("sha256").update(JSON.stringify(apps)).digest("hex");
+  // Tool bundles are part of the hash, so the platform reloads them after a rebuild.
+  const hasher = crypto.createHash("sha256").update(JSON.stringify(apps));
+  for (const { slug } of apps) {
+    const toolFile = path.join(toolsOutDir, `${slug}.mjs`);
+    if (fs.existsSync(toolFile)) hasher.update(fs.readFileSync(toolFile));
+  }
+  const hash = hasher.digest("hex");
   fs.writeFileSync(path.join(outDir, "manifest.json"), `${JSON.stringify({ hash, apps }, null, 2)}\n`);
   console.log(`\nmanifest: ${apps.length} app(s) → platform/.app-builds/manifest.json`);
 
   if (!options["apps-only"]) run("pnpm", ["--filter", "platform", "build"], repoRoot);
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

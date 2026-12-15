@@ -4,7 +4,7 @@ Technical guide for Super Toolcraft. A single host (`platform/`, Next.js on Verc
 
 ```
 apps/<slug>/        standalone Toolcraft app (one per project) + platform.json
-platform/           Next.js: login, setup, invites, admin, protected /a/<slug>/ route
+platform/           Next.js: login (password/SSO), setup, invites, admin, protected /a/<slug>/ route, /mcp + OAuth
 scripts/            new-app.mjs · build-all.mjs · platform-init.mjs
 starter/, examples/ templates for new apps (from upstream Toolcraft): never edit
 ```
@@ -49,12 +49,64 @@ Assignments declared here are synced on every deploy and locked in **Manage apps
 
 The platform looks like the apps it hosts: same dark theme tokens (from `toolcraft/runtime/styles.css`), Inter, Phosphor icons, Base UI primitives and translucent floating panels on the dotted canvas.
 
-- **Sidebar**: workspace switcher, the current workspace's Apps / Members / Settings, your other workspaces, and (for admins) People and Invite.
+- **Sidebar**: workspace switcher, the current workspace's Apps / Members / Settings, your other workspaces, Agents, and (for admins) People and Invite.
 - **⌘K**: search apps, workspaces and actions from anywhere.
 - **Apps**: cards with a generated cover; admins use **Manage apps** to toggle deployed apps for the workspace.
 - **Invites**: a dialog that creates the link and copies it, alone or with a ready-to-send message.
 - **Inside an app**: a small "Your apps" pill (top left, collapses to an icon) takes you back to the last workspace.
 - The name in the UI comes from `NEXT_PUBLIC_PLATFORM_NAME` (default "Super Toolcraft").
+
+## Single sign-on (OIDC)
+
+One generic OpenID Connect provider (Authentik, Keycloak, Pocket ID, Zitadel, Google Workspace, Entra ID…), configured with env vars only:
+
+| Variable | |
+|---|---|
+| `OIDC_ISSUER` | Issuer URL (discovery at `<issuer>/.well-known/openid-configuration`). SSO is on when this and `OIDC_CLIENT_ID` are set. |
+| `OIDC_CLIENT_ID` | Client ID. |
+| `OIDC_CLIENT_SECRET` | Optional: leave empty for a public client (PKCE is always used). |
+| `OIDC_TOKEN_AUTH_METHOD` | `client_secret_basic` (default) or `client_secret_post`. |
+| `OIDC_PROVIDER_NAME` | Button label, "Continue with …" (default "SSO"). |
+| `PASSWORD_LOGIN=false` | Hides and disables password sign-in (only when SSO is configured). `/setup` still uses a password. |
+| `PLATFORM_URL` | Public URL, e.g. `https://apps.example.com`. Recommended in production: it fixes the redirect URI and the OAuth issuer instead of deriving them from the request host. |
+
+At the provider register the redirect URI `<PLATFORM_URL>/auth/oidc/callback` and, for logout at the provider, the post-logout redirect URI `<PLATFORM_URL>/login`. The scopes are `openid email profile`.
+
+SSO stays **invite-only**: it never creates accounts on its own.
+- **Sign-in**: the account is matched by provider subject (`user_identities`), or on first use by **verified** email, which links the identity. An unknown identity gets "access is by invitation only".
+- **Invites**: the invite page shows **Continue with …**. It joins the existing account with that email, or creates one without a password. An invite restricted to an email only accepts that email from the provider.
+- **Sign out** of an SSO session also ends it at the provider (RP-initiated logout with `id_token_hint`), when the provider supports it.
+
+## Agents (MCP)
+
+The platform is an MCP server at `<PLATFORM_URL>/mcp` (Streamable HTTP, stateless) and an OAuth 2.1 authorization server for it. You can add it as a custom connector in Claude, ChatGPT or Cursor, or with `claude mcp add --transport http <name> <PLATFORM_URL>/mcp` in Claude Code. The first time, the agent opens a consent page here, where the user signs in (password or SSO) and approves it.
+
+- **What an agent can do**: call the tools of the apps the user can open, acting as that user (same rules as `/a/<slug>/`: admins see every app). It can't manage people, workspaces or invites.
+- **Agents page** (sidebar → **Agents**): MCP URL, Claude Code command, available tools and connected agents, each with **Disconnect**.
+- **OAuth**:
+  - discovery: `/.well-known/oauth-protected-resource` (RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414);
+  - open dynamic client registration at `/oauth/register` (RFC 7591);
+  - authorization code with mandatory PKCE S256, resource indicators (RFC 8707: tokens are bound to `/mcp`), `iss` in the response (RFC 9207);
+  - redirect URIs: https, http on loopback (any port) or private-use schemes (`cursor://`), always exact match;
+  - access tokens last 1 hour; refresh tokens rotate and last 30 days. A replayed refresh token or authorization code revokes the connection.
+  - Revocation at `/oauth/revoke`.
+- **Storage**: tokens and codes are stored hashed (sha256), like sessions. Disabling a user revokes their agents too.
+
+## App tools
+
+An app can expose its output to agents as MCP tools, for example "image + parameters in, dithered image out". Tools run **on the server** (Node, no browser), so they reuse the app's pure logic, not its WebGL/canvas preview.
+
+```
+apps/<slug>/tool/index.ts   export const tools: AppTool[]   (contract: platform/lib/mcp/app-tool-contract.ts)
+```
+
+- `pnpm build:apps` bundles it with esbuild into `platform/.app-tools/<slug>.mjs` (outside `.app-builds`, so it's never served at `/a/<slug>/`). The `@/` alias points to the app's `src/`.
+- Each tool has a `name` (snake_case), a `description` written for agents, a JSON Schema `inputSchema` and `run(args, context)`. Over MCP it's called `<slug>__<name>`.
+- `context.loadImage(value)` decodes image arguments: https URL (public hosts only, max 20 MB) or base64/data URI. A result can contain `text`, `json` and `image` (`RgbaImage` pixels, encoded by the platform as PNG or JPEG).
+- Throw an `Error` with a clear message for invalid arguments: the agent receives it as a tool error.
+- Keep the tool free of DOM, WebGL and Toolcraft runtime imports. If the app renders on the GPU, port the passes to the CPU while reusing the shared math. A minimal example is `platform/tests/fixtures/sample-app/tool/`. It lives outside `src/`, so it doesn't touch the app's Toolcraft rules or protected files.
+- Tool code runs inside the platform process with its privileges: it's repo code, reviewed like the platform. Limits: 50 seconds per call (`maxDuration` 60 s on Vercel).
+- Agents can't upload local files over MCP: pass a public URL, or base64 for small images.
 
 ## Access model
 
@@ -62,7 +114,8 @@ The platform looks like the apps it hosts: same dark theme tokens (from `toolcra
 - **Member**: sees only the apps of the workspaces they belong to. One person can be in several workspaces: if they get a second invite, they sign in and are added to the new workspace.
 - **Invites**: single-use links, valid for 7 days, revocable. They can be restricted to one email. Only the sha256 of the token is stored in the database.
 - **Sessions**: httpOnly cookie that lasts 30 days and is renewed with use. Disabling a user ends their sessions immediately.
-- **Login**: rate-limited per email+IP and per IP. Passwords are hashed with scrypt.
+- **Login**: rate-limited per email+IP and per IP. Passwords are hashed with scrypt. Optional SSO (see above).
+- **Agents**: OAuth connections approved by a user, limited to that user's apps (see above).
 
 ## Technical details
 

@@ -7,11 +7,27 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },
   // App builds are served by an authenticated route handler, never from public/.
+  // App tool modules (apps/<slug>/tool) are bundled into .app-tools and only loaded by /mcp.
   outputFileTracingIncludes: {
     "/a/**": ["./.app-builds/**/*"],
+    "/mcp": ["./.app-tools/**/*"],
     "/*": ["./.app-builds/manifest.json"],
   },
+  // Native module (prebuilt per platform): loaded from node_modules, not bundled.
+  serverExternalPackages: ["@napi-rs/canvas"],
   poweredByHeader: false,
+  async headers() {
+    // The consent page must never be framed (clickjacking an "Approve" click).
+    return [
+      {
+        source: "/oauth/authorize",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

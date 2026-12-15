@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { LAST_WORKSPACE_COOKIE, SESSION_COOKIE, SESSION_DURATION_MS } from "@/lib/auth/constants";
 
-const PUBLIC_PATHS = ["/login", "/setup", "/invite/"];
+// /oauth/authorize stays protected (it needs the user's session); the other OAuth and MCP
+// endpoints authenticate with client credentials or bearer tokens, never with the cookie.
+const PUBLIC_PATHS = ["/login", "/setup", "/invite/", "/auth/oidc/", "/.well-known/", "/oauth/register", "/oauth/token", "/oauth/revoke", "/mcp"];
 
 // Cheap gate only: real validation happens in pages, actions and the /a route handler.
 export function proxy(request: NextRequest) {

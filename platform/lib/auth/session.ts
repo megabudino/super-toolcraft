@@ -10,14 +10,24 @@ import { generateToken, hashToken } from "./tokens";
 
 export type SessionUser = Pick<User, "id" | "email" | "name" | "isAdmin">;
 
-export async function createSession(userId: string): Promise<string> {
+export async function createSession(userId: string, options: { oidcIdToken?: string } = {}): Promise<string> {
   const token = generateToken();
   await db.insert(schema.sessions).values({
     id: hashToken(token),
     userId,
     expiresAt: new Date(Date.now() + SESSION_DURATION_MS),
+    oidcIdToken: options.oidcIdToken ?? null,
   });
   return token;
+}
+
+/** Deletes the session and returns its SSO id_token (if any), for logout at the identity provider. */
+export async function endSession(token: string): Promise<{ oidcIdToken: string | null }> {
+  const [row] = await db
+    .delete(schema.sessions)
+    .where(eq(schema.sessions.id, hashToken(token)))
+    .returning({ oidcIdToken: schema.sessions.oidcIdToken });
+  return { oidcIdToken: row?.oidcIdToken ?? null };
 }
 
 export async function validateSessionToken(token: string): Promise<SessionUser | null> {

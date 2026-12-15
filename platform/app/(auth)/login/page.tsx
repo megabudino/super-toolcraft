@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { AuthPanel } from "@/components/auth/auth-panel";
+import { AuthPanel, FormError } from "@/components/auth/auth-panel";
+import { OrDivider, SsoButton, ssoErrorMessage } from "@/components/auth/sso";
+import { getSsoButton, isPasswordLoginEnabled } from "@/lib/auth/oidc";
 import { getCurrentUser } from "@/lib/auth/session";
 import { hasAnyUser, safeNextPath } from "@/lib/auth/users";
 
@@ -9,8 +11,8 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
+  const { next, error } = await searchParams;
   if (await getCurrentUser()) redirect(safeNextPath(next));
 
   if (!(await hasAnyUser())) {
@@ -27,9 +29,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  const sso = getSsoButton();
+  const passwordLogin = isPasswordLoginEnabled();
+  const nextPath = safeNextPath(next);
   return (
     <AuthPanel title="Welcome back" description="Sign in to open your apps." footer="Access is by invitation only.">
-      <LoginForm next={safeNextPath(next)} />
+      {sso ? (
+        <div className="grid gap-3">
+          <FormError message={ssoErrorMessage(error)} />
+          <SsoButton label={sso.label} href={`/auth/oidc/start?next=${encodeURIComponent(nextPath)}`} primary={!passwordLogin} />
+        </div>
+      ) : null}
+      {sso && passwordLogin ? <OrDivider /> : null}
+      {passwordLogin ? <LoginForm next={nextPath} /> : null}
     </AuthPanel>
   );
 }

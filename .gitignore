@@ -38,6 +38,7 @@ Thumbs.db
 
 # Platform
 platform/.app-builds
+platform/.app-tools
 platform/*.db
 platform/*.db-*
 platform/next-env.d.ts

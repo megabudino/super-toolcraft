@@ -10,6 +10,7 @@ export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
+  // "" for accounts created through SSO: verifyPassword never matches it.
   passwordHash: text("password_hash").notNull(),
   isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
   disabledAt: integer("disabled_at", { mode: "timestamp_ms" }),
@@ -25,9 +26,27 @@ export const sessions = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    // Set for SSO sessions: used as id_token_hint for logout at the identity provider.
+    oidcIdToken: text("oidc_id_token"),
     createdAt: createdAt(),
   },
   (table) => [index("sessions_user_idx").on(table.userId)],
+);
+
+/** Links an account to a subject at the OIDC identity provider (SSO never creates accounts on its own). */
+export const userIdentities = sqliteTable(
+  "user_identities",
+  {
+    issuer: text("issuer").notNull(),
+    subject: text("subject").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    lastLoginAt: integer("last_login_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.issuer, table.subject] }), index("identities_user_idx").on(table.userId)],
 );
 
 export const workspaces = sqliteTable("workspaces", {
@@ -86,6 +105,66 @@ export const loginAttempts = sqliteTable("login_attempts", {
   windowStart: integer("window_start", { mode: "timestamp_ms" }).notNull(),
 });
 
+/** OAuth 2.1 clients (MCP agents), created through dynamic client registration. */
+export const oauthClients = sqliteTable("oauth_clients", {
+  id: text("id").primaryKey(),
+  // sha256 of the secret; null for public clients (token_endpoint_auth_method "none").
+  secretHash: text("secret_hash"),
+  authMethod: text("auth_method", { enum: ["none", "client_secret_basic", "client_secret_post"] }).notNull(),
+  name: text("name").notNull(),
+  uri: text("uri"),
+  redirectUris: text("redirect_uris", { mode: "json" }).$type<string[]>().notNull(),
+  createdAt: createdAt(),
+});
+
+/** Single-use authorization codes (stored hashed, short-lived). */
+export const oauthCodes = sqliteTable("oauth_codes", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  scope: text("scope").notNull(),
+  resource: text("resource").notNull(),
+  // Set when the code is exchanged; reusing it revokes the grant it produced.
+  grantId: text("grant_id"),
+  usedAt: integer("used_at", { mode: "timestamp_ms" }),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: createdAt(),
+});
+
+/**
+ * One row per authorized agent connection. Holds the current access/refresh token pair
+ * (hashed); refresh tokens rotate and a replayed old one revokes the whole grant.
+ */
+export const oauthGrants = sqliteTable(
+  "oauth_grants",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClients.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull(),
+    resource: text("resource").notNull(),
+    accessTokenHash: text("access_token_hash").notNull().unique(),
+    accessExpiresAt: integer("access_expires_at", { mode: "timestamp_ms" }).notNull(),
+    refreshTokenHash: text("refresh_token_hash").notNull().unique(),
+    previousRefreshTokenHash: text("previous_refresh_token_hash"),
+    refreshExpiresAt: integer("refresh_expires_at", { mode: "timestamp_ms" }).notNull(),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("grants_user_idx").on(table.userId), index("grants_previous_refresh_idx").on(table.previousRefreshTokenHash)],
+);
+
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
@@ -93,3 +172,4 @@ export const meta = sqliteTable("meta", {
 
 export type User = typeof users.$inferSelect;
 export type Workspace = typeof workspaces.$inferSelect;
+export type OAuthClient = typeof oauthClients.$inferSelect;

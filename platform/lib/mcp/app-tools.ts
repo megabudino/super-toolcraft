@@ -1,0 +1,69 @@
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { readManifest, type AppEntry } from "@/lib/apps";
+
+import type { AppTool, AppToolModule } from "./app-tool-contract";
+
+// Bundled tool modules (scripts/build-all.mjs): kept out of .app-builds so /a/<slug>/ never serves them.
+export const APP_TOOLS_DIR = process.env.PLATFORM_APP_TOOLS_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), ".app-tools");
+
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,39}$/;
+
+export type LoadedTool = { app: AppEntry; tool: AppTool; mcpName: string };
+
+/** MCP tool name: `<slug>__<name>`, within the 64-char limit common MCP clients enforce. */
+export function mcpToolName(slug: string, name: string): string {
+  return `${slug}__${name}`;
+}
+
+function validateModule(slug: string, mod: unknown): AppTool[] {
+  const tools = (mod as Partial<AppToolModule> | undefined)?.tools;
+  if (!Array.isArray(tools)) throw new Error(`apps/${slug}/tool: the module must export \`tools: AppTool[]\`.`);
+  const seen = new Set<string>();
+  for (const tool of tools) {
+    if (!tool || typeof tool.name !== "string" || !TOOL_NAME.test(tool.name)) throw new Error(`apps/${slug}/tool: invalid tool name ${JSON.stringify(tool?.name)}.`);
+    if (seen.has(tool.name)) throw new Error(`apps/${slug}/tool: duplicate tool name "${tool.name}".`);
+    if (typeof tool.description !== "string" || typeof tool.run !== "function" || tool.inputSchema?.type !== "object") {
+      throw new Error(`apps/${slug}/tool: tool "${tool.name}" needs a description, an object inputSchema and run().`);
+    }
+    if (mcpToolName(slug, tool.name).length > 64) throw new Error(`apps/${slug}/tool: "${mcpToolName(slug, tool.name)}" is longer than 64 characters.`);
+    seen.add(tool.name);
+  }
+  return tools;
+}
+
+const cache = new Map<string, Promise<AppTool[]>>();
+
+async function loadAppTools(slug: string, version: string): Promise<AppTool[]> {
+  const file = path.join(APP_TOOLS_DIR, `${slug}.mjs`);
+  if (!fs.existsSync(file)) return [];
+  const key = `${slug}@${version}`;
+  let pending = cache.get(key);
+  if (!pending) {
+    // The query string busts Node's module cache when a rebuild changes the manifest.
+    const url = `${pathToFileURL(file).href}?v=${version}`;
+    pending = import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url).then((mod) => validateModule(slug, mod));
+    pending.catch(() => cache.delete(key));
+    cache.set(key, pending);
+  }
+  return pending;
+}
+
+/** Every tool of every deployed app. Broken modules are logged and skipped, never fatal for the others. */
+export async function listAllTools(): Promise<LoadedTool[]> {
+  const manifest = await readManifest();
+  const loaded = await Promise.all(
+    manifest.apps.map(async (app) => {
+      try {
+        const tools = await loadAppTools(app.slug, manifest.hash);
+        return tools.map((tool) => ({ app, tool, mcpName: mcpToolName(app.slug, tool.name) }));
+      } catch (error) {
+        console.error(`Could not load tools of app "${app.slug}"`, error);
+        return [];
+      }
+    }),
+  );
+  return loaded.flat();
+}

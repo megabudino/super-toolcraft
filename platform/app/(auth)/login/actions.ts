@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import type { FormState } from "@/lib/form-state";
+import { isPasswordLoginEnabled } from "@/lib/auth/oidc";
 import { verifyPassword } from "@/lib/auth/password";
 import { consumeRateLimit, resetRateLimit } from "@/lib/auth/rate-limit";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
@@ -17,6 +18,7 @@ export async function loginAction(_state: FormState, formData: FormData): Promis
   const password = String(formData.get("password") ?? "");
   const next = safeNextPath(formData.get("next"));
   const values = { email };
+  if (!isPasswordLoginEnabled()) return { error: "Password sign-in is turned off. Use single sign-on.", values };
   if (!email || !password) return { error: "Enter your email and password.", values };
 
   const ip = await clientIp();

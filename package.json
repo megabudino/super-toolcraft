@@ -15,5 +15,8 @@
   },
   "toolcraft": {
     "cliVersion": "0.0.26"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

@@ -2,11 +2,13 @@ import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 
 import { db, schema } from "@/db/client";
-import { AuthPanel } from "@/components/auth/auth-panel";
+import { AuthPanel, FormError } from "@/components/auth/auth-panel";
+import { OrDivider, SsoButton, ssoErrorMessage } from "@/components/auth/sso";
 import { LogoMark } from "@/components/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { AppCover } from "@/components/app-cover";
 import { readManifest } from "@/lib/apps";
+import { getSsoButton, isPasswordLoginEnabled } from "@/lib/auth/oidc";
 import { getCurrentUser } from "@/lib/auth/session";
 import { findUserByEmail } from "@/lib/auth/users";
 import { PLATFORM_NAME } from "@/lib/brand";
@@ -17,8 +19,15 @@ import { AcceptForm, JoinForm } from "./invite-forms";
 export const metadata: Metadata = { title: "Invitation" };
 export const dynamic = "force-dynamic";
 
-export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function InvitePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { token } = await params;
+  const { error } = await searchParams;
   const found = await findValidInvite(token);
   if (!found) {
     return (
@@ -88,10 +97,19 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
   }
 
+  const sso = getSsoButton();
+  const passwordLogin = isPasswordLoginEnabled();
   return (
     <AuthPanel icon={header} title={`Join ${targetName}`} description={description} footer="This link works once and expires after 7 days.">
       {preview}
-      <AcceptForm token={token} lockedEmail={invite.email} defaultMode={defaultMode} />
+      {sso ? (
+        <div className="grid gap-3">
+          <FormError message={ssoErrorMessage(error)} />
+          <SsoButton label={sso.label} href={`/auth/oidc/start?invite=${encodeURIComponent(token)}`} primary={!passwordLogin} />
+        </div>
+      ) : null}
+      {sso && passwordLogin ? <OrDivider /> : null}
+      {passwordLogin ? <AcceptForm token={token} lockedEmail={invite.email} defaultMode={defaultMode} /> : null}
     </AuthPanel>
   );
 }
