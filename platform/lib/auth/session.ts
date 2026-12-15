@@ -4,11 +4,15 @@ import { cache } from "react";
 
 import { db, schema } from "@/db/client";
 import type { User } from "@/db/schema";
+import { userAvatarUrl } from "@/lib/user-avatar-url";
 
 import { SESSION_COOKIE, SESSION_DURATION_MS, SESSION_RENEW_THRESHOLD_MS } from "./constants";
 import { generateToken, hashToken } from "./tokens";
 
-export type SessionUser = Pick<User, "id" | "email" | "name" | "isAdmin">;
+export type SessionUser = Pick<User, "id" | "email" | "name" | "isAdmin"> & {
+  /** Profile image URL; null or missing: initials. Set for browser sessions, not for MCP tokens. */
+  avatar?: string | null;
+};
 
 export async function createSession(userId: string, options: { oidcIdToken?: string } = {}): Promise<string> {
   const token = generateToken();
@@ -51,8 +55,8 @@ export async function validateSessionToken(token: string): Promise<SessionUser |
       .set({ expiresAt: new Date(now + SESSION_DURATION_MS) })
       .where(eq(schema.sessions.id, id));
   }
-  const { id: userId, email, name, isAdmin } = row.user;
-  return { id: userId, email, name, isAdmin };
+  const { id: userId, email, name, isAdmin, avatarUpdatedAt } = row.user;
+  return { id: userId, email, name, isAdmin, avatar: userAvatarUrl(userId, avatarUpdatedAt) };
 }
 
 export async function invalidateSessionToken(token: string): Promise<void> {

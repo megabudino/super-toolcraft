@@ -144,6 +144,8 @@ export type SsoProfile = {
   name: string;
   /** From OIDC_ADMIN_GROUPS: true/false when known, null or missing when group sync doesn't apply. */
   isAdmin?: boolean | null;
+  /** The standard `picture` claim (profile scope): copied as the profile image at sign-in. */
+  picture?: string;
 };
 
 /** Extracts the identity from validated ID token claims. Null when the email is missing or unverified. */
@@ -157,5 +159,6 @@ export function profileFromClaims(issuer: string, claims: Record<string, unknown
     [claims.given_name, claims.family_name].filter((part) => typeof part === "string" && part.trim()).join(" ") ||
     (typeof claims.preferred_username === "string" && claims.preferred_username.trim()) ||
     email.split("@")[0];
-  return { issuer, subject, email, name: name.slice(0, 120) };
+  const picture = typeof claims.picture === "string" && claims.picture.trim() ? claims.picture.trim() : undefined;
+  return { issuer, subject, email, name: name.slice(0, 120), ...(picture ? { picture } : {}) };
 }

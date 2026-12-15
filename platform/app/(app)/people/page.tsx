@@ -7,6 +7,7 @@ import { PeoplePanel } from "@/components/people-panel";
 import { InviteButton } from "@/components/workspace/invite-button";
 import { requireAdmin } from "@/lib/auth/guards";
 import { fromNow } from "@/lib/time";
+import { userAvatarUrl } from "@/lib/user-avatar-url";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -30,6 +31,7 @@ export default async function PeoplePage() {
           id: user.id,
           name: user.name,
           email: user.email,
+          avatar: userAvatarUrl(user.id, user.avatarUpdatedAt),
           isAdmin: user.isAdmin,
           disabled: Boolean(user.disabledAt),
           joined: fromNow(user.createdAt),

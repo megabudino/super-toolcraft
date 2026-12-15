@@ -8,6 +8,7 @@ import { MembersPanel } from "@/components/workspace/members-panel";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getWorkspaceOr404 } from "@/lib/queries";
 import { fromNow } from "@/lib/time";
+import { userAvatarUrl } from "@/lib/user-avatar-url";
 
 export const metadata: Metadata = { title: "Members" };
 
@@ -43,7 +44,7 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
         workspaceId={workspace.id}
         workspaceName={workspace.name}
         currentUserId={admin.id}
-        members={memberRows.map(({ user, joinedAt }) => ({ id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, joined: fromNow(joinedAt) }))}
+        members={memberRows.map(({ user, joinedAt }) => ({ id: user.id, name: user.name, email: user.email, avatar: userAvatarUrl(user.id, user.avatarUpdatedAt), isAdmin: user.isAdmin, joined: fromNow(joinedAt) }))}
         invites={inviteRows.map((invite) => ({
           id: invite.id,
           email: invite.email,
@@ -51,7 +52,7 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
           expires: fromNow(invite.expiresAt),
           createdBy: invite.createdBy ? (nameById.get(invite.createdBy) ?? null) : null,
         }))}
-        candidates={users.filter((user) => !memberIds.has(user.id)).map(({ id, name, email }) => ({ id, name, email }))}
+        candidates={users.filter((user) => !memberIds.has(user.id)).map(({ id, name, email, avatarUpdatedAt }) => ({ id, name, email, avatar: userAvatarUrl(id, avatarUpdatedAt) }))}
       />
     </>
   );

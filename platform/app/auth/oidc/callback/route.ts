@@ -6,6 +6,7 @@ import { consumeRateLimit } from "@/lib/auth/rate-limit";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { acceptInviteWithSso, signInWithSso } from "@/lib/auth/sso-accounts";
 import { clientIp } from "@/lib/auth/users";
+import { syncUserAvatar } from "@/lib/user-avatar";
 import { originFromRequest } from "@/lib/origin";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +42,8 @@ export async function GET(request: Request) {
     const claims: Record<string, unknown> = tokens.claims() ?? {};
     idToken = tokens.id_token;
     let merged = claims;
-    // Some providers only put the email, or the groups, in userinfo.
-    const needsUserInfo = !claims.email || (config.adminGroups.length > 0 && groupsFromClaims(claims, config.groupsClaim) === null);
+    // Some providers only put the email, the groups or the picture in userinfo.
+    const needsUserInfo = !claims.email || !claims.picture || (config.adminGroups.length > 0 && groupsFromClaims(claims, config.groupsClaim) === null);
     if (needsUserInfo && typeof claims.sub === "string") {
       const info = await client.fetchUserInfo(oidc, tokens.access_token, claims.sub);
       // The validated ID token wins; userinfo only fills what it lacks.
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
 
   const result = saved.invite ? await acceptInviteWithSso(profile, saved.invite) : await signInWithSso(profile);
   if (!result.ok) return fail(result.error);
+  await syncUserAvatar(result.userId, profile.picture).catch((error) => console.error("SSO avatar sync failed", error));
 
   await setSessionCookie(await createSession(result.userId, { oidcIdToken: idToken }));
   return Response.redirect(new URL(result.destination ?? saved.next, origin), 303);

@@ -13,7 +13,7 @@ import { Badge, Panel, PanelSeparator } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
 
-type Person = { id: string; name: string; email: string; isAdmin: boolean; disabled: boolean; joined: string; workspaces: { slug: string; name: string }[] };
+type Person = { id: string; name: string; email: string; avatar: string | null; isAdmin: boolean; disabled: boolean; joined: string; workspaces: { slug: string; name: string }[] };
 
 export function PeoplePanel({ people, currentUserId }: { people: Person[]; currentUserId: string }) {
   const confirm = useConfirm();
@@ -38,7 +38,7 @@ export function PeoplePanel({ people, currentUserId }: { people: Person[]; curre
       <ul className="divide-y divide-[color:color-mix(in_oklab,var(--border)_6%,transparent)]">
         {filtered.map((person) => (
           <li key={person.id} className={cn("flex min-h-13 items-center gap-3 px-3 py-2", person.disabled && "opacity-55")}>
-            <Avatar name={person.name} seed={person.email} />
+            <Avatar name={person.name} seed={person.email} src={person.avatar} />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 truncate text-[13px] font-medium">
                 {person.name}

@@ -88,6 +88,7 @@ SSO stays **invite-only**: the only accounts it creates on its own are for admin
   - If the provider doesn't send the groups claim (in the ID token or userinfo), nobody's role changes and a warning is logged. Groups are compared case-insensitively, without a leading `/` (Keycloak group paths).
   - Disabled accounts stay disabled. Users who only sign in with a password are never synced.
   - Provider setup: Authentik sends `groups` by default; Keycloak needs a "Group Membership" mapper (claim `groups`, in the ID token); Pocket ID needs `OIDC_EXTRA_SCOPES=groups`; Entra ID sends group IDs, so list the IDs.
+- **Profile image**: at every SSO sign-in the platform downloads the provider's `picture` claim (ID token or userinfo, `profile` scope), re-encodes it as a 128×128 WebP stored in the database and shows it instead of the initials. It is served at `/u/<id>/avatar` to signed-in users. If the picture is missing or can't be downloaded (it must be reachable from the server, without the user's cookies), the current image stays and a warning is logged.
 - **Sign out** of an SSO session also ends it at the provider (RP-initiated logout with `id_token_hint`), when the provider supports it.
 
 ## Agents (MCP)

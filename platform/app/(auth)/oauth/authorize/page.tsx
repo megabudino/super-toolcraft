@@ -52,7 +52,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
       footer={<>After approving you'll be sent back to {describeRedirect(redirectUri)}. You can disconnect it at any time from Connected agents.</>}
     >
       <div className="bg-fill mb-4 flex items-center gap-2.5 rounded-lg p-2.5">
-        <Avatar name={user.name} seed={user.id} size="md" />
+        <Avatar name={user.name} seed={user.id} src={user.avatar} size="md" />
         <div className="min-w-0 text-xs">
           <p className="truncate font-medium">{user.name}</p>
           <p className="text-dim truncate">{user.email}</p>

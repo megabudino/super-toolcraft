@@ -14,7 +14,17 @@ export const users = sqliteTable("users", {
   passwordHash: text("password_hash").notNull(),
   isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
   disabledAt: integer("disabled_at", { mode: "timestamp_ms" }),
+  /** Set when the user has a profile image (user_avatars); versions its URL. */
+  avatarUpdatedAt: integer("avatar_updated_at", { mode: "timestamp_ms" }),
   createdAt: createdAt(),
+});
+
+/** Profile image copied from the identity provider at SSO sign-in: a 128×128 WebP (lib/user-avatar.ts). Kept out of `users` so user queries stay small. */
+export const userAvatars = sqliteTable("user_avatars", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  image: blob("image", { mode: "buffer" }).notNull(),
 });
 
 export const sessions = sqliteTable(

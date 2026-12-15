@@ -11,9 +11,9 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/component
 import { Badge, Panel, PanelHeader, PanelSeparator } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toaster";
 
-type Member = { id: string; name: string; email: string; isAdmin: boolean; joined: string };
+type Member = { id: string; name: string; email: string; avatar: string | null; isAdmin: boolean; joined: string };
 type PendingInvite = { id: string; email: string | null; isAdmin: boolean; expires: string; createdBy: string | null };
-type Candidate = { id: string; name: string; email: string };
+type Candidate = { id: string; name: string; email: string; avatar: string | null };
 
 function Row({ children }: { children: React.ReactNode }) {
   return <li className="flex min-h-12 items-center gap-3 px-3 py-2">{children}</li>;
@@ -65,7 +65,7 @@ export function MembersPanel({
                         })
                       }
                     >
-                      <Avatar name={candidate.name} seed={candidate.email} size="sm" />
+                      <Avatar name={candidate.name} seed={candidate.email} src={candidate.avatar} size="sm" />
                       <span className="min-w-0 flex-1 truncate">{candidate.name}</span>
                       <span className="text-faint truncate text-[11px]">{candidate.email}</span>
                     </MenuItem>
@@ -82,7 +82,7 @@ export function MembersPanel({
           <ul className="divide-y divide-[color:color-mix(in_oklab,var(--border)_6%,transparent)]">
             {members.map((member) => (
               <Row key={member.id}>
-                <Avatar name={member.name} seed={member.email} />
+                <Avatar name={member.name} seed={member.email} src={member.avatar} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 truncate text-[13px] font-medium">
                     {member.name}

@@ -92,7 +92,7 @@ function UserMenu() {
       <form ref={formRef} action="/logout" method="post" hidden />
       <Menu>
       <MenuTrigger className="hover-fill data-popup-open:bg-fill flex h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left outline-none">
-        <Avatar name={user.name} seed={user.email} />
+        <Avatar name={user.name} seed={user.email} src={user.avatar} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium">{user.name}</span>
           <span className="text-faint block truncate text-[11px]">{user.isAdmin ? "Administrator" : user.email}</span>
