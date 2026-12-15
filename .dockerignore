@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/dist
+platform/.app-builds
+platform/.app-tools
+**/*.db
+**/*.db-*
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.claude
+**/*.log
+examples
+starter
+brand

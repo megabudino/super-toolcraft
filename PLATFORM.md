@@ -19,6 +19,7 @@ starter/, examples/ templates for new apps (from upstream Toolcraft): never edit
    1. create a project from the GitHub repo with **Root Directory = `platform`**;
    2. add the three env vars;
    3. deploy. Every deploy runs the migrations and builds all the apps (see `platform/vercel.json`).
+   Self-hosted instead (Dokploy, Coolify, plain Docker): build the root `Dockerfile` from the deploy repo (context = repo root). It builds every app and the platform; at start it runs the migrations and serves on port 3100. Mount a volume on `/data` (default `DATABASE_URL=file:/data/super-toolcraft.db`) or point `DATABASE_URL` at Turso. Set the env vars on the container; `NEXT_PUBLIC_PLATFORM_NAME` is a build arg.
 5. Open `https://<domain>/setup?token=<SETUP_TOKEN>` and create the admin. From then on `/setup` returns 404.
 
 The `/setup-platform` skill walks through these steps.
