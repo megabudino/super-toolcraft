@@ -132,5 +132,6 @@ apps/<slug>/tool/index.ts   export const tools: AppTool[]   (contract: platform/
 - All apps share one domain. The platform injects a shim into `index.html` that prefixes `localStorage`/`sessionStorage` keys and IndexedDB database names with `app:<slug>:`, so two apps never overwrite each other's data, even when they come from the same template.
 - Each app has its own `pnpm-lock.yaml` (`sharedWorkspaceLockfile: false`), as the Toolcraft scripts expect.
 - Apps stay on the Toolcraft version they were created with (`toolcraft.cliVersion` in the root `package.json` sets the version for new apps). To upgrade an app: `npx @pixel-point/toolcraft@<new> create /tmp/x --template apps/<slug> --name <slug> --yes --no-install --no-skills`, then compare and replace.
+- Apps from older Toolcraft versions (whose signed `src/router.tsx` has no `basepath`) would show "Not Found" under `/a/<slug>/`. `build-all` detects them and adds the basepath at build time with a Vite plugin (`scripts/legacy-router.mjs`), without touching the app's files.
 - Vercel limit: 250 MB per function. The `/a` route includes every build, so keep an eye on the size of `platform/.app-builds` as the number of apps grows.
 - App data stays in the user's browser, as in Toolcraft: the platform protects access, it does not sync state.
