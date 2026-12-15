@@ -8,6 +8,7 @@ import { PLATFORM_NAME } from "@/lib/brand";
 import type { AppToolContent } from "./app-tool-contract";
 import { listAllTools, type LoadedTool } from "./app-tools";
 import { encodeImage, ImageInputError, loadImageInput } from "./images";
+import { getPreset, PresetError } from "./presets";
 
 export const TOOL_TIMEOUT_MS = 50_000;
 
@@ -41,7 +42,7 @@ export function createMcpServer(user: SessionUser): Server {
     { name: "super-toolcraft", title: PLATFORM_NAME, version: "1.0.0" },
     {
       capabilities: { tools: {} },
-      instructions: `Tools of the ${PLATFORM_NAME} apps available to ${user.name}. Each tool is named <app>__<tool>. Image inputs accept an https URL, a data URI or base64; image outputs are returned as image content.`,
+      instructions: `Tools of the ${PLATFORM_NAME} apps available to ${user.name}. Each tool is named <app>__<tool>. Image inputs accept an https URL, a data URI or base64; image outputs are returned as image content. Apps with presets have <app>__save_preset / list_presets / delete_preset, and their tools accept preset: "<name>".`,
     },
   );
 
@@ -68,13 +69,14 @@ export function createMcpServer(user: SessionUser): Server {
         signal,
         user: { id: user.id, email: user.email, name: user.name },
         loadImage: (input, options) => loadImageInput(input, { ...options, signal }),
+        presets: { get: (name) => getPreset(user.id, entry.app.slug, name) },
       });
       return { isError: result.isError ?? false, content: await toMcpContent(result.content) };
     } catch (error) {
       if (signal.aborted) return toolError("The tool took too long and was stopped.");
       // Tools throw plain Errors for invalid arguments: report them to the agent, log only a line.
       const message = error instanceof Error ? error.message : "The tool failed.";
-      if (!(error instanceof ImageInputError)) console.warn(`Tool ${entry.mcpName} failed: ${message}`);
+      if (!(error instanceof ImageInputError || error instanceof PresetError)) console.warn(`Tool ${entry.mcpName} failed: ${message}`);
       return toolError(message);
     }
   });

@@ -22,6 +22,13 @@
       "when": 1797341943172,
       "tag": "0002_workspace_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797344011732,
+      "tag": "0003_app_presets",
+      "breakpoints": true
     }
   ]
 }

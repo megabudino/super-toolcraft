@@ -4,7 +4,8 @@ import { pathToFileURL } from "node:url";
 
 import { readManifest, type AppEntry } from "@/lib/apps";
 
-import type { AppTool, AppToolModule } from "./app-tool-contract";
+import type { AppPresets, AppTool, AppToolModule } from "./app-tool-contract";
+import { PRESET_TOOL_NAMES, presetTools } from "./presets";
 
 // Bundled tool modules (scripts/build-all.mjs): kept out of .app-builds so /a/<slug>/ never serves them.
 export const APP_TOOLS_DIR = process.env.PLATFORM_APP_TOOLS_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), ".app-tools");
@@ -18,8 +19,11 @@ export function mcpToolName(slug: string, name: string): string {
   return `${slug}__${name}`;
 }
 
-function validateModule(slug: string, mod: unknown): AppTool[] {
+type ValidModule = { tools: AppTool[]; presets: AppPresets | null };
+
+function validateModule(slug: string, mod: unknown): ValidModule {
   const tools = (mod as Partial<AppToolModule> | undefined)?.tools;
+  const presets = (mod as Partial<AppToolModule> | undefined)?.presets ?? null;
   if (!Array.isArray(tools)) throw new Error(`apps/${slug}/tool: the module must export \`tools: AppTool[]\`.`);
   const seen = new Set<string>();
   for (const tool of tools) {
@@ -29,16 +33,22 @@ function validateModule(slug: string, mod: unknown): AppTool[] {
       throw new Error(`apps/${slug}/tool: tool "${tool.name}" needs a description, an object inputSchema and run().`);
     }
     if (mcpToolName(slug, tool.name).length > 64) throw new Error(`apps/${slug}/tool: "${mcpToolName(slug, tool.name)}" is longer than 64 characters.`);
+    if (presets && (PRESET_TOOL_NAMES as readonly string[]).includes(tool.name)) {
+      throw new Error(`apps/${slug}/tool: "${tool.name}" is reserved for the platform's preset tools.`);
+    }
     seen.add(tool.name);
   }
-  return tools;
+  if (presets && (typeof presets.description !== "string" || typeof presets.normalize !== "function" || presets.argumentsSchema?.type !== "object")) {
+    throw new Error(`apps/${slug}/tool: \`presets\` needs a description, an object argumentsSchema and normalize().`);
+  }
+  return { tools, presets };
 }
 
-const cache = new Map<string, Promise<AppTool[]>>();
+const cache = new Map<string, Promise<ValidModule>>();
 
-async function loadAppTools(slug: string, version: string): Promise<AppTool[]> {
+async function loadAppTools(slug: string, version: string): Promise<ValidModule> {
   const file = path.join(APP_TOOLS_DIR, `${slug}.mjs`);
-  if (!fs.existsSync(file)) return [];
+  if (!fs.existsSync(file)) return { tools: [], presets: null };
   const key = `${slug}@${version}`;
   let pending = cache.get(key);
   if (!pending) {
@@ -57,8 +67,9 @@ export async function listAllTools(): Promise<LoadedTool[]> {
   const loaded = await Promise.all(
     manifest.apps.map(async (app) => {
       try {
-        const tools = await loadAppTools(app.slug, manifest.hash);
-        return tools.map((tool) => ({ app, tool, mcpName: mcpToolName(app.slug, tool.name) }));
+        const { tools, presets } = await loadAppTools(app.slug, manifest.hash);
+        const all = presets ? [...tools, ...presetTools(app.slug, app.title, presets)] : tools;
+        return all.map((tool) => ({ app, tool, mcpName: mcpToolName(app.slug, tool.name) }));
       } catch (error) {
         console.error(`Could not load tools of app "${app.slug}"`, error);
         return [];

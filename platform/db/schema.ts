@@ -176,3 +176,21 @@ export const meta = sqliteTable("meta", {
 export type User = typeof users.$inferSelect;
 export type Workspace = typeof workspaces.$inferSelect;
 export type OAuthClient = typeof oauthClients.$inferSelect;
+
+/** Named presets of an app's MCP tools, per user (lib/mcp/presets.ts). `values` is the app's canonical JSON. */
+export const appPresets = sqliteTable(
+  "app_presets",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    appSlug: text("app_slug").notNull(),
+    name: text("name").notNull(),
+    values: text("values", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.appSlug, table.name] })],
+);

@@ -102,7 +102,7 @@ describe("MCP endpoint", () => {
     expect(init.body.result.capabilities.tools).toBeDefined();
 
     const admin = await rpc(adminToken, "tools/list");
-    expect(admin.body.result.tools.map((tool: { name: string }) => tool.name)).toEqual([TOOL]);
+    expect(admin.body.result.tools.map((tool: { name: string }) => tool.name)).toEqual([TOOL, `${APP}__save_preset`, `${APP}__list_presets`, `${APP}__delete_preset`]);
     expect(admin.body.result.tools[0].inputSchema.required).toEqual(["image"]);
 
     // The member isn't in the "sample" workspace.
@@ -130,6 +130,37 @@ describe("MCP endpoint", () => {
     expect(invalid.body.result).toMatchObject({ isError: true, content: [{ text: 'format must be "png" or "jpeg".' }] });
     const broken = await rpc(adminToken, "tools/call", { name: TOOL, arguments: { image: Buffer.from("not an image").toString("base64") } });
     expect(broken.body.result.isError).toBe(true);
+  });
+});
+
+describe("presets", () => {
+  const call = (token: string, name: string, args: Record<string, unknown>) => rpc(token, "tools/call", { name: `${APP}__${name}`, arguments: args });
+
+  it("saves from arguments or app settings, applies, lists and deletes per user", async () => {
+    expect((await call(adminToken, "list_presets", {})).body.result.content[0].text).toContain("No presets");
+
+    const saved = await call(adminToken, "save_preset", { name: "Print", app_settings: { values: { "export.image.format": "jpg" } } });
+    expect(saved.body.result.isError).toBe(false);
+    expect(saved.body.result.content[1].text).toContain('"format": "jpeg"');
+
+    // Applied by name (case-insensitive); explicit arguments still win.
+    const used = await call(adminToken, "invert_colors", { image: solidPng(4, 4, [0, 0, 0, 255]), preset: "print" });
+    expect(used.body.result.content[0].mimeType).toBe("image/jpeg");
+    const overridden = await call(adminToken, "invert_colors", { image: solidPng(4, 4, [0, 0, 0, 255]), preset: "Print", format: "png" });
+    expect(overridden.body.result.content[0].mimeType).toBe("image/png");
+
+    // Saving the same name replaces it; arguments override app settings.
+    await call(adminToken, "save_preset", { name: "PRINT", app_settings: { values: { "export.image.format": "jpg" } }, arguments: { format: "png" } });
+    const listed = JSON.parse((await call(adminToken, "list_presets", {})).body.result.content[0].text);
+    expect(listed).toMatchObject([{ name: "PRINT", values: { format: "png" } }]);
+
+    // Invalid input is rejected by the app; unknown presets are tool errors.
+    expect((await call(adminToken, "save_preset", { name: "Bad", arguments: { format: "gif" } })).body.result.isError).toBe(true);
+    expect((await call(adminToken, "save_preset", { name: "  ", arguments: { format: "png" } })).body.result.isError).toBe(true);
+    expect((await call(adminToken, "invert_colors", { image: solidPng(4, 4, [0, 0, 0, 255]), preset: "nope" })).body.result.isError).toBe(true);
+
+    expect((await call(adminToken, "delete_preset", { name: "print" })).body.result.content[0].text).toContain("Deleted");
+    expect((await call(adminToken, "list_presets", {})).body.result.content[0].text).toContain("No presets");
   });
 });
 

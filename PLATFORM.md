@@ -120,6 +120,15 @@ apps/<slug>/tool/index.ts   export const tools: AppTool[]   (contract: platform/
 - Tool code runs inside the platform process with its privileges: it's repo code, reviewed like the platform. Limits: 50 seconds per call (`maxDuration` 60 s on Vercel).
 - Agents can't upload local files over MCP: pass a public URL, or base64 for small images.
 
+### Presets
+
+An app can also export `presets: AppPresets` from `tool/index.ts`. The platform then stores named presets **per user and app** (table `app_presets`) and adds three tools:
+
+- `<slug>__save_preset { name, arguments?, app_settings? }`: `app_settings` is the JSON downloaded with the app's **Export Settings** button, so a look tuned by hand in the app becomes a preset. `arguments` override it. Saving an existing name (case-insensitive) replaces it.
+- `<slug>__list_presets` and `<slug>__delete_preset { name }`.
+
+The app decides what a preset holds with `normalize({ arguments, appSettings })`, which validates and returns the canonical values (throw an `Error` to reject). Its tools read them with `context.presets.get(name)` and usually accept `preset: "<name>"`, with explicit arguments winning over the preset. Up to 100 presets per user and app, 16 KB each.
+
 ## Access model
 
 - **Admin**: sees and manages everything. The first admin comes from `/setup`, the others from an "admin" invite.

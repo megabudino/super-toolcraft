@@ -5,7 +5,9 @@
  * runtime dependency on the platform.
  *
  * A tool module exports `tools: AppTool[]`. Each tool is exposed over MCP as
- * `<slug>__<name>` to every user who can open the app.
+ * `<slug>__<name>` to every user who can open the app. It may also export `presets`:
+ * the platform then stores named presets per user and adds `<slug>__save_preset`,
+ * `<slug>__list_presets` and `<slug>__delete_preset`.
  */
 
 /** JSON Schema (draft 2020-12 subset) describing the tool arguments; must be `type: "object"`. */
@@ -30,6 +32,24 @@ export type AppToolContext = {
   /** Aborted when the request times out or the client disconnects. */
   signal: AbortSignal;
   user: { id: string; email: string; name: string };
+  /** The user's saved presets for this app (see `AppPresets`). */
+  presets: { get(name: string): Promise<AppPresetValues | null> };
+};
+
+/** Canonical preset content: tool arguments (no input images), as returned by `AppPresets.normalize`. */
+export type AppPresetValues = Record<string, unknown>;
+
+export type AppPresets = {
+  /** What a preset holds and which tools accept `preset: "<name>"`: agents read it. */
+  description: string;
+  /** JSON Schema of the `arguments` a preset stores (usually the tool's schema without the image). */
+  argumentsSchema: JsonSchema;
+  /**
+   * Validates and canonicalizes a preset from tool-style `arguments` and/or `appSettings`
+   * (the JSON downloaded with the app's "Export Settings"); `arguments` win over `appSettings`.
+   * Throws an Error with a user-facing message when the input is invalid.
+   */
+  normalize(input: { arguments?: Record<string, unknown>; appSettings?: unknown }): AppPresetValues;
 };
 
 export type AppTool = {
@@ -45,4 +65,4 @@ export type AppTool = {
 };
 
 /** A tool that throws is reported to the agent as a tool error with the Error message. */
-export type AppToolModule = { tools: AppTool[] };
+export type AppToolModule = { tools: AppTool[]; presets?: AppPresets };
