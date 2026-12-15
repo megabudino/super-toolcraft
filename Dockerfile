@@ -23,5 +23,6 @@ COPY --from=build /repo /repo
 ENV DATABASE_URL=file:/data/super-toolcraft.db
 VOLUME /data
 EXPOSE 3100
-# Migrations run at every start (the volume isn't available at build time).
-CMD ["sh", "-c", "node platform/db/migrate.mjs && cd platform && exec node_modules/.bin/next start -H 0.0.0.0 -p \"$PORT\""]
+# Migrations run at every start (the volume isn't available at build time), from platform/ like the
+# server, so a relative file: DATABASE_URL points both at the same database.
+CMD ["sh", "-c", "cd platform && node db/migrate.mjs && exec node_modules/.bin/next start -H 0.0.0.0 -p \"$PORT\""]
