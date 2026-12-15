@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import * as client from "openid-client";
 
-import { decodeLoginState, getOidcClient, getSsoConfig, OIDC_COOKIE, profileFromClaims, type SsoProfile } from "@/lib/auth/oidc";
+import { adminFromGroups, decodeLoginState, getOidcClient, getSsoConfig, groupsFromClaims, OIDC_COOKIE, profileFromClaims, type SsoProfile } from "@/lib/auth/oidc";
 import { consumeRateLimit } from "@/lib/auth/rate-limit";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { acceptInviteWithSso, signInWithSso } from "@/lib/auth/sso-accounts";
@@ -40,11 +40,19 @@ export async function GET(request: Request) {
     });
     const claims: Record<string, unknown> = tokens.claims() ?? {};
     idToken = tokens.id_token;
-    profile = profileFromClaims(oidc.serverMetadata().issuer, claims);
-    // Some providers only put email claims in userinfo.
-    if (!profile && typeof claims.sub === "string" && !claims.email) {
+    let merged = claims;
+    // Some providers only put the email, or the groups, in userinfo.
+    const needsUserInfo = !claims.email || (config.adminGroups.length > 0 && groupsFromClaims(claims, config.groupsClaim) === null);
+    if (needsUserInfo && typeof claims.sub === "string") {
       const info = await client.fetchUserInfo(oidc, tokens.access_token, claims.sub);
-      profile = profileFromClaims(oidc.serverMetadata().issuer, { ...info, sub: claims.sub });
+      // The validated ID token wins; userinfo only fills what it lacks.
+      merged = { ...info, ...claims };
+    }
+    profile = profileFromClaims(oidc.serverMetadata().issuer, merged);
+    if (profile) {
+      const groups = groupsFromClaims(merged, config.groupsClaim);
+      if (config.adminGroups.length > 0 && groups === null) console.warn(`SSO: no "${config.groupsClaim}" claim from the provider, admin role left unchanged.`);
+      profile.isAdmin = adminFromGroups(config, groups);
     }
   } catch (error) {
     console.error("SSO callback failed", error);

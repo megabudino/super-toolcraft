@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import * as client from "openid-client";
 
-import { encodeLoginState, getOidcClient, getSsoConfig, OIDC_COOKIE, OIDC_COOKIE_MAX_AGE } from "@/lib/auth/oidc";
+import { encodeLoginState, getOidcClient, getSsoConfig, OIDC_COOKIE, OIDC_COOKIE_MAX_AGE, oidcScopes } from "@/lib/auth/oidc";
 import { safeNextPath } from "@/lib/auth/users";
 import { originFromRequest } from "@/lib/origin";
 
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
 
   const url = client.buildAuthorizationUrl(oidc, {
     redirect_uri: `${origin}/auth/oidc/callback`,
-    scope: "openid email profile",
+    scope: oidcScopes(config),
     code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
     code_challenge_method: "S256",
     state,

@@ -2,8 +2,9 @@ import * as client from "openid-client";
 
 /**
  * Single generic OpenID Connect provider (Authentik, Keycloak, Pocket ID, Zitadel, Google…),
- * configured through env only. SSO never creates accounts by itself: it signs in existing
- * users (matched by provider subject, then verified email) or redeems an invite.
+ * configured through env only. SSO signs in existing users (matched by provider subject, then
+ * verified email) or redeems an invite. The only accounts it creates on its own are for members
+ * of the admin groups (OIDC_ADMIN_GROUPS), whose admin role then follows the provider.
  */
 export type SsoConfig = {
   issuer: string;
@@ -11,6 +12,12 @@ export type SsoConfig = {
   clientSecret: string | undefined;
   tokenAuthMethod: "client_secret_basic" | "client_secret_post";
   label: string;
+  /** Extra scopes after "openid email profile", e.g. "groups" for providers that need it. */
+  extraScopes: string[];
+  /** Members of any of these groups are administrators. Empty: no group sync. */
+  adminGroups: string[];
+  /** Claim that lists the groups (ID token or userinfo). */
+  groupsClaim: string;
 };
 
 export const OIDC_COOKIE = "platform_oidc";
@@ -26,7 +33,41 @@ export function getSsoConfig(): SsoConfig | null {
     clientSecret: process.env.OIDC_CLIENT_SECRET?.trim() || undefined,
     tokenAuthMethod: process.env.OIDC_TOKEN_AUTH_METHOD === "client_secret_post" ? "client_secret_post" : "client_secret_basic",
     label: process.env.OIDC_PROVIDER_NAME?.trim() || "SSO",
+    extraScopes: splitList(process.env.OIDC_EXTRA_SCOPES, /[\s,]+/),
+    adminGroups: splitList(process.env.OIDC_ADMIN_GROUPS, /,/).map(normalizeGroup),
+    groupsClaim: process.env.OIDC_GROUPS_CLAIM?.trim() || "groups",
   };
+}
+
+function splitList(value: string | undefined, separator: RegExp): string[] {
+  return (value ?? "").split(separator).map((item) => item.trim()).filter(Boolean);
+}
+
+/** Keycloak's group mapper sends full paths ("/staff"): compare without the leading slash. */
+function normalizeGroup(group: string): string {
+  return group.trim().replace(/^\/+/, "").toLowerCase();
+}
+
+export function oidcScopes(config: SsoConfig): string {
+  return [...new Set(["openid", "email", "profile", ...config.extraScopes])].join(" ");
+}
+
+/**
+ * Reads the groups claim: an array of names, a single name, or an object keyed by name (Zitadel roles).
+ * Null when the claim is missing, so a provider that doesn't send it never changes anyone's role.
+ */
+export function groupsFromClaims(claims: Record<string, unknown>, claim: string): string[] | null {
+  const value = claims[claim];
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string").map(normalizeGroup);
+  if (typeof value === "string") return [normalizeGroup(value)];
+  if (value && typeof value === "object") return Object.keys(value).map(normalizeGroup);
+  return null;
+}
+
+/** True/false when group sync is on and the provider sent the groups claim, otherwise null (leave the role alone). */
+export function adminFromGroups(config: Pick<SsoConfig, "adminGroups">, groups: string[] | null): boolean | null {
+  if (!config.adminGroups.length || !groups) return null;
+  return groups.some((group) => config.adminGroups.includes(group));
 }
 
 /** Password login can be turned off with PASSWORD_LOGIN=false, but only when SSO is configured. */
@@ -96,7 +137,14 @@ export function decodeLoginState(value: string | undefined): OidcLoginState | nu
   }
 }
 
-export type SsoProfile = { issuer: string; subject: string; email: string; name: string };
+export type SsoProfile = {
+  issuer: string;
+  subject: string;
+  email: string;
+  name: string;
+  /** From OIDC_ADMIN_GROUPS: true/false when known, null or missing when group sync doesn't apply. */
+  isAdmin?: boolean | null;
+};
 
 /** Extracts the identity from validated ID token claims. Null when the email is missing or unverified. */
 export function profileFromClaims(issuer: string, claims: Record<string, unknown>): SsoProfile | null {

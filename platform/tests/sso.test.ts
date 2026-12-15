@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db, schema } from "@/db/client";
-import { profileFromClaims } from "@/lib/auth/oidc";
+import { adminFromGroups, groupsFromClaims, profileFromClaims } from "@/lib/auth/oidc";
 import { verifyPassword } from "@/lib/auth/password";
 import { acceptInviteWithSso, signInWithSso } from "@/lib/auth/sso-accounts";
 import { createInvite } from "@/lib/invites";
@@ -19,6 +19,47 @@ describe("SSO profile", () => {
   it("requires a verified email", () => {
     expect(profileFromClaims(ISSUER, { sub: "1", email: "a@example.com" })).toBeNull();
     expect(profileFromClaims(ISSUER, { sub: "1", email: "A@Example.com ", email_verified: true })).toMatchObject({ email: "a@example.com", name: "a" });
+  });
+});
+
+describe("SSO admin groups", () => {
+  const config = { adminGroups: ["staff"] };
+
+  it("reads arrays, Keycloak paths and Zitadel role objects", () => {
+    expect(groupsFromClaims({ groups: ["Staff", "/team/dev"] }, "groups")).toEqual(["staff", "team/dev"]);
+    expect(groupsFromClaims({ roles: { staff: { "123": "org" } } }, "roles")).toEqual(["staff"]);
+    expect(adminFromGroups(config, groupsFromClaims({ groups: ["/staff"] }, "groups"))).toBe(true);
+    expect(adminFromGroups(config, [])).toBe(false);
+  });
+
+  it("leaves the role alone without the claim or without group sync", () => {
+    expect(adminFromGroups(config, groupsFromClaims({}, "groups"))).toBeNull();
+    expect(adminFromGroups({ adminGroups: [] }, ["staff"])).toBeNull();
+  });
+
+  it("creates an admin account for group members only", async () => {
+    const staff = await signInWithSso({ issuer: ISSUER, subject: "staff-1", email: "staff@example.com", name: "Staff", isAdmin: true });
+    expect(staff.ok).toBe(true);
+    const [user] = await db.select().from(schema.users).where(eq(schema.users.email, "staff@example.com"));
+    expect(user).toMatchObject({ isAdmin: true, passwordHash: "" });
+    expect(await signInWithSso({ issuer: ISSUER, subject: "member-1", email: "member@example.com", name: "M", isAdmin: false })).toEqual({ ok: false, error: "no_account" });
+  });
+
+  it("syncs the admin role both ways, and keeps disabled accounts out", async () => {
+    const userId = await createUser("sync@example.com");
+    const profile = { issuer: ISSUER, subject: "sync-1", email: "sync@example.com", name: "S" };
+    const isAdmin = async () => (await db.select().from(schema.users).where(eq(schema.users.id, userId)))[0].isAdmin;
+
+    await signInWithSso({ ...profile, isAdmin: true });
+    expect(await isAdmin()).toBe(true);
+    await signInWithSso({ ...profile, isAdmin: null });
+    expect(await isAdmin()).toBe(true);
+    await signInWithSso({ ...profile, isAdmin: false });
+    expect(await isAdmin()).toBe(false);
+
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, userId));
+    expect(await signInWithSso({ ...profile, isAdmin: true })).toEqual({ ok: false, error: "disabled" });
+    expect(await isAdmin()).toBe(false);
   });
 });
 

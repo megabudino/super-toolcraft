@@ -67,14 +67,23 @@ One generic OpenID Connect provider (Authentik, Keycloak, Pocket ID, Zitadel, Go
 | `OIDC_CLIENT_SECRET` | Optional: leave empty for a public client (PKCE is always used). |
 | `OIDC_TOKEN_AUTH_METHOD` | `client_secret_basic` (default) or `client_secret_post`. |
 | `OIDC_PROVIDER_NAME` | Button label, "Continue with …" (default "SSO"). |
+| `OIDC_ADMIN_GROUPS` | Optional, comma-separated, e.g. `staff`: members of these groups are administrators (see below). |
+| `OIDC_GROUPS_CLAIM` | Claim with the groups (default `groups`). Zitadel: `urn:zitadel:iam:org:project:roles`. |
+| `OIDC_EXTRA_SCOPES` | Scopes to request besides `openid email profile`, e.g. `groups` (Pocket ID). |
 | `PASSWORD_LOGIN=false` | Hides and disables password sign-in (only when SSO is configured). `/setup` still uses a password. |
 | `PLATFORM_URL` | Public URL, e.g. `https://apps.example.com`. Recommended in production: it fixes the redirect URI and the OAuth issuer instead of deriving them from the request host. |
 
 At the provider register the redirect URI `<PLATFORM_URL>/auth/oidc/callback` and, for logout at the provider, the post-logout redirect URI `<PLATFORM_URL>/login`. The scopes are `openid email profile`.
 
-SSO stays **invite-only**: it never creates accounts on its own.
+SSO stays **invite-only**: the only accounts it creates on its own are for administrators (admin groups, below).
 - **Sign-in**: the account is matched by provider subject (`user_identities`), or on first use by **verified** email, which links the identity. An unknown identity gets "access is by invitation only".
 - **Invites**: the invite page shows **Continue with …**. It joins the existing account with that email, or creates one without a password. An invite restricted to an email only accepts that email from the provider.
+- **Admin groups** (`OIDC_ADMIN_GROUPS`): the provider decides who is an administrator.
+  - At every SSO sign-in the admin role follows the groups, both ways: removed from the group means no longer admin (workspaces are kept). An admin role set by hand in **People** is overwritten at that user's next SSO sign-in.
+  - A group member without an account gets an administrator account at the first sign-in, with no invite. On an empty instance the login page offers SSO, so `/setup` isn't needed.
+  - If the provider doesn't send the groups claim (in the ID token or userinfo), nobody's role changes and a warning is logged. Groups are compared case-insensitively, without a leading `/` (Keycloak group paths).
+  - Disabled accounts stay disabled. Users who only sign in with a password are never synced.
+  - Provider setup: Authentik sends `groups` by default; Keycloak needs a "Group Membership" mapper (claim `groups`, in the ID token); Pocket ID needs `OIDC_EXTRA_SCOPES=groups`; Entra ID sends group IDs, so list the IDs.
 - **Sign out** of an SSO session also ends it at the provider (RP-initiated logout with `id_token_hint`), when the provider supports it.
 
 ## Agents (MCP)
