@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild";
 
+import { needsRouterBasepath, writeLegacyViteConfig } from "./legacy-router.mjs";
 import { listApps, parseArgs, readAppIdentity, readPlatformConfig, validateApps } from "./platform-lib.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -70,7 +71,13 @@ async function main() {
   fs.mkdirSync(toolsOutDir, { recursive: true });
   for (const slug of slugs) {
     const appDir = path.join(appsDir, slug);
-    run("npm", ["run", "build", "--", "--base", `/a/${slug}/`], appDir);
+    const buildArgs = ["--base", `/a/${slug}/`];
+    if (needsRouterBasepath(appDir)) {
+      // Older Toolcraft apps: add the router basepath at build time (see legacy-router.mjs).
+      console.log(`legacy: apps/${slug}/src/router.tsx has no basepath, adding it at build time.`);
+      buildArgs.push("--config", writeLegacyViteConfig(appDir));
+    }
+    run("npm", ["run", "build", "--", ...buildArgs], appDir);
     const target = path.join(outDir, slug);
     fs.rmSync(target, { recursive: true, force: true });
     fs.cpSync(path.join(appDir, "dist"), target, { recursive: true });
