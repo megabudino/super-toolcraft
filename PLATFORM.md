@@ -118,7 +118,7 @@ apps/<slug>/tool/index.ts   export const tools: AppTool[]   (contract: platform/
 - Each tool has a `name` (snake_case), a `description` written for agents, a JSON Schema `inputSchema` and `run(args, context)`. Over MCP it's called `<slug>__<name>`.
 - `context.loadImage(value)` decodes image arguments: https URL (public hosts only, max 20 MB) or base64/data URI. A result can contain `text`, `json` and `image` (`RgbaImage` pixels, encoded by the platform as PNG or JPEG).
 - Throw an `Error` with a clear message for invalid arguments: the agent receives it as a tool error.
-- Keep the tool free of DOM, WebGL and Toolcraft runtime imports. If the app renders on the GPU, port the passes to the CPU while reusing the shared math. A minimal example is `platform/tests/fixtures/sample-app/tool/`. It lives outside `src/`, so it doesn't touch the app's Toolcraft rules or protected files.
+- Keep the tool free of DOM, WebGL and Toolcraft runtime imports. If the app renders on the GPU, port the passes to the CPU while reusing the shared math. A minimal example is `platform/tests/fixtures/sample-app/tool/`. To draw vector output (paths, arcs, strokes) a tool can import `@napi-rs/canvas`, the platform's server-side canvas: it is left out of the bundle and resolved from `platform/node_modules`, so pin the platform's version in the app's devDependencies for types and use its 2D context like a browser one. It lives outside `src/`, so it doesn't touch the app's Toolcraft rules or protected files.
 - Tool code runs inside the platform process with its privileges: it's repo code, reviewed like the platform. Limits: 50 seconds per call (`maxDuration` 60 s on Vercel).
 - Agents can't upload local files over MCP: pass a public URL, or base64 for small images.
 

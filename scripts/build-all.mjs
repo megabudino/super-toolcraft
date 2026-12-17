@@ -36,6 +36,9 @@ export async function bundleAppTool(appDir, outFile) {
     target: "node20",
     // The app's "@/..." alias, so tools can reuse pure modules from src/.
     alias: { "@": path.join(appDir, "src") },
+    // The platform's native canvas (prebuilt binaries, can't be bundled): tools that draw
+    // vector output import it and it resolves from platform/node_modules at runtime.
+    external: ["@napi-rs/canvas"],
     legalComments: "none",
     logLevel: "warning",
   });
