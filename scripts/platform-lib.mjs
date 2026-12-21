@@ -53,11 +53,38 @@ export function readPlatformConfig(appDir, slug) {
       throw new Error(`apps/${slug}/platform.json: invalid workspace slug ${JSON.stringify(workspace)}.`);
     }
   }
+  if (config.mcp !== undefined && config.mcp !== false) {
+    throw new Error(`apps/${slug}/platform.json: "mcp" can only be false (opt-out); omit it otherwise.`);
+  }
+  if (config.mcp === false && !(typeof config.mcpReason === "string" && config.mcpReason.trim())) {
+    throw new Error(`apps/${slug}/platform.json: "mcp": false needs a "mcpReason" explaining why the app can't expose MCP tools.`);
+  }
   return {
     title: typeof config.title === "string" && config.title ? config.title : toTitle(slug),
     description: typeof config.description === "string" ? config.description : "",
     workspaces,
+    ...(config.mcp === false ? { mcp: false, mcpReason: config.mcpReason.trim() } : {}),
   };
+}
+
+export const TOOL_ENTRY = path.join("tool", "index.ts");
+
+/**
+ * MCP tools are required: an app must have tool/index.ts exporting a non-empty `tools`
+ * array, unless platform.json opts out with `"mcp": false` and a `mcpReason`.
+ * Static check (no bundling); build-all also loads the bundle and counts the tools.
+ * Returns an error message, or null when the app is fine.
+ */
+export function checkAppTool(appDir, slug, config = readPlatformConfig(appDir, slug)) {
+  if (config.mcp === false) return null;
+  const entry = path.join(appDir, TOOL_ENTRY);
+  const hint = `every app exposes its main output over MCP (PLATFORM.md → "App tools"); opt out only with "mcp": false and "mcpReason" in platform.json.`;
+  if (!fs.existsSync(entry)) return `apps/${slug}: missing ${TOOL_ENTRY}: ${hint}`;
+  const source = fs.readFileSync(entry, "utf8");
+  if (!/export\s+(const|let|var)\s+tools\b|export\s*\{[^}]*\btools\b[^}]*\}/.test(source)) {
+    return `apps/${slug}/${TOOL_ENTRY} doesn't export \`tools\`: ${hint}`;
+  }
+  return null;
 }
 
 const COVER_NAMES = ["cover.webp", "cover.png", "cover.jpg", "cover.jpeg", "cover.avif"];
@@ -89,7 +116,9 @@ export function validateApps(appsDir) {
       } else identities.set(id, slug);
     }
     try {
-      readPlatformConfig(path.join(appsDir, slug), slug);
+      const appDir = path.join(appsDir, slug);
+      const toolError = checkAppTool(appDir, slug, readPlatformConfig(appDir, slug));
+      if (toolError) errors.push(toolError);
     } catch (error) {
       errors.push(error.message);
     }

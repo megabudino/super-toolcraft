@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds every apps/<slug> under the /a/<slug>/ base path, collects the output in
-// platform/.app-builds/<slug>/ with a manifest.json, bundles the optional server-side
-// MCP tools (apps/<slug>/tool/index.ts) into platform/.app-tools/<slug>.mjs, then
+// platform/.app-builds/<slug>/ with a manifest.json, bundles the server-side
+// MCP tools (required, unless platform.json has "mcp": false) (apps/<slug>/tool/index.ts) into platform/.app-tools/<slug>.mjs, then
 // builds the platform.
 //
 // Usage: node scripts/build-all.mjs [--apps-only] [--only <slug>]
@@ -9,18 +9,17 @@ import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import * as esbuild from "esbuild";
 
 import { needsRouterBasepath, writeLegacyViteConfig } from "./legacy-router.mjs";
-import { findAppCover, listApps, parseArgs, readAppIdentity, readPlatformConfig, validateApps } from "./platform-lib.mjs";
+import { findAppCover, listApps, TOOL_ENTRY, parseArgs, readAppIdentity, readPlatformConfig, validateApps } from "./platform-lib.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const appsDir = path.join(repoRoot, "apps");
 const outDir = path.join(repoRoot, "platform", ".app-builds");
 const toolsOutDir = path.join(repoRoot, "platform", ".app-tools");
-const TOOL_ENTRY = path.join("tool", "index.ts");
 
 /** Bundles apps/<slug>/tool/index.ts (if present) into a self-contained ESM module for Node. */
 export async function bundleAppTool(appDir, outFile) {
@@ -43,6 +42,16 @@ export async function bundleAppTool(appDir, outFile) {
     logLevel: "warning",
   });
   return true;
+}
+
+/** Loads a bundled tool module and returns how many tools it exports (throws if it's not a valid module). */
+export async function countBundledTools(file) {
+  const module = await import(`${pathToFileURL(file).href}?t=${Date.now()}`);
+  if (!Array.isArray(module.tools)) throw new Error("`tools` is not an array.");
+  for (const tool of module.tools) {
+    if (!tool || typeof tool.name !== "string" || typeof tool.run !== "function") throw new Error("every tool needs a `name` and a `run` function.");
+  }
+  return module.tools.length;
 }
 
 /**
@@ -100,7 +109,21 @@ async function main() {
     const target = path.join(outDir, slug);
     fs.rmSync(target, { recursive: true, force: true });
     fs.cpSync(path.join(appDir, "dist"), target, { recursive: true });
-    if (await bundleAppTool(appDir, path.join(toolsOutDir, `${slug}.mjs`))) console.log(`tools: apps/${slug}/${TOOL_ENTRY} → platform/.app-tools/${slug}.mjs`);
+    const toolFile = path.join(toolsOutDir, `${slug}.mjs`);
+    if (await bundleAppTool(appDir, toolFile)) {
+      let count;
+      try {
+        count = await countBundledTools(toolFile);
+      } catch (error) {
+        console.error(`error: apps/${slug}/${TOOL_ENTRY}: ${error.message}`);
+        process.exit(1);
+      }
+      if (count === 0 && readPlatformConfig(appDir, slug).mcp !== false) {
+        console.error(`error: apps/${slug}/${TOOL_ENTRY} exports no tools: every app needs at least one (or "mcp": false with "mcpReason" in platform.json).`);
+        process.exit(1);
+      }
+      console.log(`tools: apps/${slug}/${TOOL_ENTRY} → platform/.app-tools/${slug}.mjs (${count})`);
+    }
   }
 
   // Drop builds and tools of apps that no longer exist.
@@ -117,7 +140,8 @@ async function main() {
     .filter((slug) => fs.existsSync(path.join(outDir, slug, "index.html")))
     .map((slug) => {
       const appDir = path.join(appsDir, slug);
-      return { slug, identity: readAppIdentity(appDir).id ?? slug, ...readPlatformConfig(appDir, slug), ...copyCover(appDir, slug) };
+      const { title, description, workspaces } = readPlatformConfig(appDir, slug);
+      return { slug, identity: readAppIdentity(appDir).id ?? slug, title, description, workspaces, ...copyCover(appDir, slug) };
     });
   // Tool bundles are part of the hash, so the platform reloads them after a rebuild.
   const hasher = crypto.createHash("sha256").update(JSON.stringify(apps));
