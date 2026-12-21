@@ -27,7 +27,7 @@ Super Toolcraft hosts all your Toolcraft apps in a **single deployment**, behind
 - **Workspaces.** A workspace groups apps and people, typically one per client. Members see only the apps of the workspaces they belong to; administrators see everything.
 - **Apps stay private.** App files are never public: they are served only after checking the session and the workspace membership. App data stays in the user's browser, isolated per app.
 - **Single sign-on.** Optionally sign in with your OpenID Connect provider (Authentik, Keycloak, Google…), still invite-only.
-- **Agents.** The platform is an MCP server with OAuth: connect Claude, ChatGPT or Cursor and let them use the tools your apps expose, such as "dither this image".
+- **Agents.** The platform is an MCP server with OAuth: connect Claude, ChatGPT or Cursor and let them use the tools your apps expose, such as "dither this image". Every app ships MCP tools as standard: `pnpm new-app` scaffolds a working `render` tool, and the build fails if an app has none (opt-out only with `"mcp": false` and a reason in `platform.json`).
 - **Consistent interface.** The dashboard uses the same design language as the apps: dark canvas, floating panels, ⌘K search, and a "Your apps" button inside every app to get back.
 
 ## Getting started
@@ -135,7 +135,7 @@ Presets are **private to each user**, per app (table `app_presets`), up to 100 p
 | `platform/db/` | Drizzle schema and migrations (Turso / libSQL) |
 | `platform/lib/auth/` | Passwords (scrypt), sessions, SSO (OIDC), guards, rate limiting |
 | `platform/lib/oauth/`, `platform/lib/mcp/` | OAuth 2.1 authorization server and the MCP endpoint for agents |
-| `apps/<slug>/` | One standalone app per project, plus its `platform.json` and optional `tool/` (MCP tools) |
+| `apps/<slug>/` | One standalone app per project, plus its `platform.json` and its `tool/` (MCP tools, required) |
 | `scripts/` | `new-app`, `build-all`, `platform-init` |
 | `starter/`, `examples/` | Templates new apps are created from (don't edit them directly) |
 | `.claude/skills/` | `/new-app` and `/setup-platform` |

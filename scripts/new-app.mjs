@@ -28,6 +28,21 @@ export function resolveTemplate(template, root = repoRoot) {
   return found;
 }
 
+const toolTemplateDir = path.join(repoRoot, "scripts", "templates", "tool");
+
+/**
+ * Every app ships MCP tools: copies the tool scaffold (a working CPU `render` tool + presets
+ * and tool/AGENTS.md) into apps/<slug>/tool/, unless the template already brought one.
+ * Returns true when it created the scaffold.
+ */
+export function addToolScaffold(appDir, templateDir = toolTemplateDir) {
+  const target = path.join(appDir, "tool");
+  if (fs.existsSync(path.join(target, "index.ts"))) return false;
+  fs.mkdirSync(target, { recursive: true });
+  for (const file of fs.readdirSync(templateDir)) fs.copyFileSync(path.join(templateDir, file), path.join(target, file));
+  return true;
+}
+
 function main() {
   const { positionals, options } = parseArgs(process.argv.slice(2), {
     multiple: ["workspace"],
@@ -87,8 +102,10 @@ function main() {
     workspaces,
   };
   fs.writeFileSync(path.join(targetDir, "platform.json"), `${JSON.stringify(platformConfig, null, 2)}\n`);
+  const toolCreated = addToolScaffold(targetDir);
 
   console.log(`\nCreated apps/${slug} (identity "${identity.id}")${templateDir ? ` from ${path.relative(repoRoot, templateDir)}` : ""}.`);
+  console.log(toolCreated ? `MCP tool: apps/${slug}/tool/index.ts (placeholder render: port the app's output to it).` : `MCP tool: kept apps/${slug}/tool/ from the template.`);
   console.log(`Workspaces: ${workspaces.length ? workspaces.join(", ") : "(none — assign from /admin)"}`);
   console.log(`Next: pnpm install && cd apps/${slug} && pnpm dev`);
 }

@@ -28,7 +28,7 @@ The `/setup-platform` skill walks through these steps.
 
 Write a prompt in the repo, for example *"create an app for Acme that does X"*. The `/new-app` skill:
 1. runs `pnpm new-app acme-x --workspace acme`;
-2. builds the app in `apps/acme-x` following its `AGENTS.md`;
+2. builds the app in `apps/acme-x` following its `AGENTS.md`, including its MCP tool in `tool/` (see "App tools");
 3. checks that it integrates with the platform and commits.
 
 After the push and the deploy, the app shows up in the `acme` workspace, which is created if it does not exist. To give the client access: open the workspace → **Invite** → copy the link (or the ready-made message) and send it to them.
@@ -108,7 +108,11 @@ The platform is an MCP server at `<PLATFORM_URL>/mcp` (Streamable HTTP, stateles
 
 ## App tools
 
-An app can expose its output to agents as MCP tools, for example "image + parameters in, dithered image out". Tools run **on the server** (Node, no browser), so they reuse the app's pure logic, not its WebGL/canvas preview.
+**Every app exposes its main output to agents as MCP tools**, for example "parameters in, transparent PNG out" or "image + parameters in, dithered image out". Tools run **on the server** (Node, no browser), so they reuse the app's pure logic, not its WebGL/canvas preview.
+
+- **Required.** `validateApps` (run by `pnpm build:apps`) fails when an app has no `tool/index.ts` exporting `tools`, and the build fails when the bundle exports zero tools. An app that genuinely can't have one opts out in `platform.json`: `{ "mcp": false, "mcpReason": "…" }` (the reason is mandatory).
+- **Scaffolded.** `pnpm new-app` copies `scripts/templates/tool/` into `apps/<slug>/tool/`: a working `render` tool (placeholder gradient PNG, size/colors/format arguments, `preset` support) with `presets`, and a `tool/AGENTS.md`. Replace `renderImage` with the CPU port of the app's renderer and add its real parameters. Templates that already ship `tool/index.ts` keep theirs.
+- **Same look as the app.** If the app renders on the GPU, the tool ports the passes to the CPU and keeps the same output. Before shipping, render the same parameters in the app and through the tool and compare the tool's image with the app's export (size, colors, transparency).
 
 ```
 apps/<slug>/tool/index.ts   export const tools: AppTool[]   (contract: platform/lib/mcp/app-tool-contract.ts)

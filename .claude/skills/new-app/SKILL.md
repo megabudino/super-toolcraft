@@ -33,6 +33,10 @@ Now you are inside a standalone Toolcraft app: **read `AGENTS.md` and follow it 
 
 Known upstream issue (Toolcraft CLI 0.0.26): 3 tests in `pnpm test` also fail in a pristine generated app (`two compatible targeted iterations…`, `CLI accepts direct and documented pnpm enable forms…`, `Infinity mode recipe accepts exact restored dormant…`). Don't try to fix them; report any other failure.
 
+### MCP tool (required)
+
+`pnpm new-app` created `tool/index.ts` with a placeholder `render` tool: follow `tool/AGENTS.md`. Replace `renderImage` with a CPU port of the app's pure logic (no DOM/WebGL; GPU passes ported to the CPU with the same look), expose the app's real parameters and presets, and check that the tool's output matches the app's export for the same settings. Opt out only if the app genuinely has no output an agent could use: `"mcp": false` + `"mcpReason"` in `platform.json`.
+
 ## 4. Check platform integration
 
 From the repo root:
@@ -41,7 +45,7 @@ From the repo root:
 pnpm build:apps --only <slug>
 ```
 
-It must succeed and `platform/.app-builds/<slug>/index.html` must reference `/a/<slug>/assets/…`. Optionally run the platform (`pnpm dev`) and open `/a/<slug>` as admin.
+It must succeed (it fails if the app has no MCP tools), the log must show `tools: apps/<slug>/tool/index.ts → … (N)` with N ≥ 1, and `platform/.app-builds/<slug>/index.html` must reference `/a/<slug>/assets/…`. Optionally run the platform (`pnpm dev`) and open `/a/<slug>` as admin.
 
 ## 5. Commit
 

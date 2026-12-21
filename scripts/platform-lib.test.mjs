@@ -4,15 +4,19 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { findAppCover, parseArgs, readAppIdentity, readPlatformConfig, SLUG_PATTERN, toTitle, validateApps } from "./platform-lib.mjs";
-import { resolveTemplate } from "./new-app.mjs";
+import { checkAppTool, findAppCover, parseArgs, readAppIdentity, readPlatformConfig, SLUG_PATTERN, toTitle, validateApps } from "./platform-lib.mjs";
+import { addToolScaffold, resolveTemplate } from "./new-app.mjs";
 
-function makeApp(root, slug, { id = slug, platform } = {}) {
+function makeApp(root, slug, { id = slug, platform, tool = "export const tools = [{ name: \"render\", run: async () => ({ content: [] }) }];\n" } = {}) {
   const dir = path.join(root, "apps", slug);
   fs.mkdirSync(path.join(dir, "src/app"), { recursive: true });
   fs.writeFileSync(path.join(dir, "package.json"), "{}");
   fs.writeFileSync(path.join(dir, "src/app/app-identity.ts"), `export const appIdentity = {\n  id: "${id}",\n  title: "T",\n} as const;\n`);
   if (platform) fs.writeFileSync(path.join(dir, "platform.json"), JSON.stringify(platform));
+  if (tool !== null) {
+    fs.mkdirSync(path.join(dir, "tool"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "tool/index.ts"), tool);
+  }
   return dir;
 }
 
@@ -70,4 +74,33 @@ test("findAppCover picks the first cover image", () => {
   assert.equal(findAppCover(dir), path.join(dir, "cover.png"));
   fs.writeFileSync(path.join(dir, "cover.webp"), "x");
   assert.equal(findAppCover(dir), path.join(dir, "cover.webp"));
+});
+
+test("MCP tools are required unless platform.json opts out with a reason", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "platform-lib-"));
+  assert.equal(checkAppTool(makeApp(root, "ok"), "ok"), null);
+  assert.match(checkAppTool(makeApp(root, "none", { tool: null }), "none"), /missing tool\/index\.ts/);
+  assert.match(checkAppTool(makeApp(root, "empty", { tool: "export const other = 1;\n" }), "empty"), /doesn't export `tools`/);
+  assert.equal(checkAppTool(makeApp(root, "braces", { tool: "const tools = [];\nexport { tools };\n" }), "braces"), null);
+  const optOut = makeApp(root, "opt-out", { tool: null, platform: { mcp: false, mcpReason: "Pure UI, no output to render." } });
+  assert.equal(checkAppTool(optOut, "opt-out"), null);
+  assert.deepEqual(readPlatformConfig(optOut, "opt-out").mcp, false);
+  const noReason = makeApp(root, "no-reason", { tool: null, platform: { mcp: false } });
+  assert.throws(() => readPlatformConfig(noReason, "no-reason"), /mcpReason/);
+  const badValue = makeApp(root, "bad-value", { platform: { mcp: true } });
+  assert.throws(() => readPlatformConfig(badValue, "bad-value"), /can only be false/);
+  const { errors } = validateApps(path.join(root, "apps"));
+  assert.deepEqual(errors.map((error) => error.split(/[:/ ]/)[1]).sort(), ["bad-value", "empty", "no-reason", "none"]);
+});
+
+test("addToolScaffold copies the tool template once", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "platform-lib-"));
+  const dir = makeApp(root, "fresh", { tool: null });
+  assert.equal(addToolScaffold(dir), true);
+  assert.ok(fs.existsSync(path.join(dir, "tool/index.ts")));
+  assert.ok(fs.existsSync(path.join(dir, "tool/AGENTS.md")));
+  assert.equal(checkAppTool(dir, "fresh"), null);
+  const custom = makeApp(root, "custom", { tool: "export const tools = [];\n" });
+  assert.equal(addToolScaffold(custom), false);
+  assert.equal(fs.readFileSync(path.join(custom, "tool/index.ts"), "utf8"), "export const tools = [];\n");
 });
