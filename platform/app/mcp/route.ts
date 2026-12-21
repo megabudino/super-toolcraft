@@ -7,7 +7,8 @@ import { originFromRequest } from "@/lib/origin";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+// Async jobs (lib/mcp/jobs.ts) keep running after the response via after(): on Vercel they are capped by this.
+export const maxDuration = 300;
 
 function unauthorized(origin: string, error?: "invalid_token"): Response {
   const parts = [`resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`, `scope="${OAUTH_SCOPE}"`];
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   const auth = await validateAccessToken(token, mcpResource(origin));
   if (!auth) return unauthorized(origin, "invalid_token");
 
-  const server = createMcpServer(auth.user);
+  const server = createMcpServer(auth.user, origin);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   try {

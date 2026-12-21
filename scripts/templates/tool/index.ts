@@ -85,7 +85,10 @@ const render: AppTool = {
     const preset = typeof args.preset === "string" ? await context.presets.get(args.preset) : null;
     if (typeof args.preset === "string" && !preset) throw new Error(`There's no preset named "${args.preset}".`);
     const options = readOptions(args, preset ? readOptions(preset) : {});
+    // context.mode is "async" when the agent passed async: true (background job, context.budgetMs up to
+    // 15 min): render at full quality there, and call context.progress(fraction) in long loops.
     const image = renderImage(options);
+    context.progress(1);
     return {
       content: [
         { type: "image", image, format: options.format },

@@ -36,6 +36,13 @@
       "when": 1797351239220,
       "tag": "0004_user_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797887067438,
+      "tag": "0005_mcp_files_jobs",
+      "breakpoints": true
     }
   ]
 }

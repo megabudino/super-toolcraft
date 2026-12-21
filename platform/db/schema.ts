@@ -204,3 +204,45 @@ export const appPresets = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.appSlug, table.name] })],
 );
+
+/**
+ * Files produced by MCP tools (lib/mcp/files.ts), served without login at /mcp/files/<id>.<ext>:
+ * the 192-bit random id is the capability, and the row expires (MCP_FILE_TTL_HOURS, default 24).
+ */
+export const mcpFiles = sqliteTable(
+  "mcp_files",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    mimeType: text("mime_type").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    createdAt: createdAt(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("mcp_files_expires_idx").on(table.expiresAt)],
+);
+
+/** Async MCP tool calls (lib/mcp/jobs.ts). `result` holds text and file references, never pixels. */
+export const mcpJobs = sqliteTable(
+  "mcp_jobs",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tool: text("tool").notNull(),
+    status: text("status", { enum: ["queued", "running", "succeeded", "failed"] }).notNull(),
+    progress: integer("progress"),
+    message: text("message"),
+    result: text("result", { mode: "json" }).$type<unknown>(),
+    isError: integer("is_error", { mode: "boolean" }).notNull().default(false),
+    maxMs: integer("max_ms").notNull(),
+    createdAt: createdAt(),
+    startedAt: integer("started_at", { mode: "timestamp_ms" }),
+    finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("mcp_jobs_user_idx").on(table.userId, table.status), index("mcp_jobs_expires_idx").on(table.expiresAt)],
+);

@@ -37,7 +37,34 @@ const invertColors: AppTool = {
   },
 };
 
-export const tools: AppTool[] = [invertColors];
+// Exercises async jobs: reports progress, echoes its mode/budget, and with busy_ms spins the CPU
+// without ever checking the signal (the platform must kill the worker past async.maxMs).
+const slowFill: AppTool = {
+  name: "slow_fill",
+  description: "Fills a small image after a delay.",
+  inputSchema: { type: "object", properties: { wait_ms: { type: "number" }, busy_ms: { type: "number" } }, additionalProperties: false },
+  async: { maxMs: 3_000 },
+  async run(args, context) {
+    const steps = 4;
+    for (let step = 1; step <= steps; step++) {
+      await new Promise((resolve) => setTimeout(resolve, Number(args.wait_ms ?? 0) / steps));
+      context.progress(step / steps, `pass ${step}/${steps}`);
+    }
+    const until = Date.now() + Number(args.busy_ms ?? 0);
+    while (Date.now() < until) {
+      // CPU-bound on purpose.
+    }
+    const data = new Uint8ClampedArray(3 * 2 * 4).fill(128);
+    return {
+      content: [
+        { type: "image", image: { width: 3, height: 2, data } },
+        { type: "text", text: `mode=${context.mode} budget=${context.budgetMs}` },
+      ],
+    };
+  },
+};
+
+export const tools: AppTool[] = [invertColors, slowFill];
 
 export const presets: AppPresets = {
   description: "A preset stores the output format; invert_colors accepts preset: \"<name>\".",

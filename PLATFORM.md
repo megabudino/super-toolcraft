@@ -123,7 +123,21 @@ apps/<slug>/tool/index.ts   export const tools: AppTool[]   (contract: platform/
 - `context.loadImage(value)` decodes image arguments: https URL (public hosts only, max 20 MB) or base64/data URI. A result can contain `text`, `json` and `image` (`RgbaImage` pixels, encoded by the platform as PNG or JPEG).
 - Throw an `Error` with a clear message for invalid arguments: the agent receives it as a tool error.
 - Keep the tool free of DOM, WebGL and Toolcraft runtime imports. If the app renders on the GPU, port the passes to the CPU while reusing the shared math. A minimal example is `platform/tests/fixtures/sample-app/tool/`. To draw vector output (paths, arcs, strokes) a tool can import `@napi-rs/canvas`, the platform's server-side canvas: it is left out of the bundle and resolved from `platform/node_modules`, so pin the platform's version in the app's devDependencies for types and use its 2D context like a browser one. It lives outside `src/`, so it doesn't touch the app's Toolcraft rules or protected files.
-- Tool code runs inside the platform process with its privileges: it's repo code, reviewed like the platform. Limits: 50 seconds per call (`maxDuration` 60 s on Vercel).
+- Tool code runs inside the platform process with its privileges: it's repo code, reviewed like the platform. Limits: 50 seconds per normal call; async jobs below.
+
+### Image downloads
+
+Every `image` in a tool result is encoded once, saved in the database (`mcp_files`) and returned three ways: the inline `image` block, a `resource_link` and a text line with the URL, e.g. `https://<host>/mcp/files/<id>.png`. The link needs no login, so agents, `curl` and design tools (Paper) can download it: the id is 192 random bits and is the capability. Links expire after `MCP_FILE_TTL_HOURS` (default 24); expired files and jobs are deleted on the next write, no cron needed. Treat a link like the image itself: whoever has it can download it until it expires.
+
+### Async jobs (long renders)
+
+Any app tool accepts `async: true` (the platform adds it to every app tool's schema and strips it before `run`, unless the tool defines its own `async` argument). The call returns `{ job_id, status, budget_seconds }` at once; the agent polls `jobs__get { job_id, wait_seconds? }` (waits up to 40 s server-side) for `status` (`queued`/`running`/`succeeded`/`failed`), `progress` (0–100) and `message`, and on success the same content as a normal call, image links included.
+
+- The job runs in a **worker thread** (`platform/lib/mcp/job-worker.mjs`), so a CPU-bound render never blocks the server and can be killed: `signal` aborts at the budget, the thread is terminated 5 s later.
+- Budget: `MCP_JOB_MAX_MINUTES` (default 15, max 120), lowered per tool with `async: { maxMs }` on the `AppTool`. At most `MCP_JOB_CONCURRENCY` jobs run at once per server process (default 2, the rest queue) and `MCP_JOB_PER_USER` active jobs per user (default 4).
+- In the tool: `context.mode` is `"sync"` or `"async"`, `context.budgetMs` is the time available; scale quality to it (e.g. full-resolution march and all passes in async mode, fewer samples in sync mode). Report progress with `context.progress(fraction, message?)`. `loadImage` and `presets.get` work the same (proxied to the main thread).
+- Job state lives in `mcp_jobs`, so any instance can answer `jobs__get`. A job whose process died (restart, redeploy) is reported as failed once its budget has passed: start it again. Results are kept `MCP_FILE_TTL_HOURS`.
+- Vercel: the job keeps the function alive with `after()`, so it is capped by the `/mcp` route's `maxDuration` (300 s, the Hobby maximum; raise it to 800 on Pro). Self-hosted (Docker) has no such cap.
 - Agents can't upload local files over MCP: pass a public URL, or base64 for small images.
 
 ### Presets
