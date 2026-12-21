@@ -12,7 +12,12 @@ export const APP_TOOLS_DIR = process.env.PLATFORM_APP_TOOLS_DIR ?? path.join(/*t
 
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
-export type LoadedTool = { app: AppEntry; tool: AppTool; mcpName: string };
+/** `moduleUrl`: the bundled module that exports this tool (null for platform-provided preset tools); async jobs import it in a worker. */
+export type LoadedTool = { app: AppEntry; tool: AppTool; mcpName: string; moduleUrl: string | null };
+
+export function appToolModuleUrl(slug: string, version: string): string {
+  return `${pathToFileURL(path.join(APP_TOOLS_DIR, `${slug}.mjs`)).href}?v=${version}`;
+}
 
 /** MCP tool name: `<slug>__<name>`, within the 64-char limit common MCP clients enforce. */
 export function mcpToolName(slug: string, name: string): string {
@@ -53,7 +58,7 @@ async function loadAppTools(slug: string, version: string): Promise<ValidModule>
   let pending = cache.get(key);
   if (!pending) {
     // The query string busts Node's module cache when a rebuild changes the manifest.
-    const url = `${pathToFileURL(file).href}?v=${version}`;
+    const url = appToolModuleUrl(slug, version);
     pending = import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url).then((mod) => validateModule(slug, mod));
     pending.catch(() => cache.delete(key));
     cache.set(key, pending);
@@ -68,8 +73,10 @@ export async function listAllTools(): Promise<LoadedTool[]> {
     manifest.apps.map(async (app) => {
       try {
         const { tools, presets } = await loadAppTools(app.slug, manifest.hash);
-        const all = presets ? [...tools, ...presetTools(app.slug, app.title, presets)] : tools;
-        return all.map((tool) => ({ app, tool, mcpName: mcpToolName(app.slug, tool.name) }));
+        const moduleUrl = appToolModuleUrl(app.slug, manifest.hash);
+        const own = tools.map((tool) => ({ app, tool, mcpName: mcpToolName(app.slug, tool.name), moduleUrl }));
+        const extra = presets ? presetTools(app.slug, app.title, presets).map((tool) => ({ app, tool, mcpName: mcpToolName(app.slug, tool.name), moduleUrl: null })) : [];
+        return [...own, ...extra];
       } catch (error) {
         console.error(`Could not load tools of app "${app.slug}"`, error);
         return [];

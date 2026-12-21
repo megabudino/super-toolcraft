@@ -27,7 +27,7 @@ Super Toolcraft hosts all your Toolcraft apps in a **single deployment**, behind
 - **Workspaces.** A workspace groups apps and people, typically one per client. Members see only the apps of the workspaces they belong to; administrators see everything.
 - **Apps stay private.** App files are never public: they are served only after checking the session and the workspace membership. App data stays in the user's browser, isolated per app.
 - **Single sign-on.** Optionally sign in with your OpenID Connect provider (Authentik, Keycloak, Google…), still invite-only.
-- **Agents.** The platform is an MCP server with OAuth: connect Claude, ChatGPT or Cursor and let them use the tools your apps expose, such as "dither this image". Every app ships MCP tools as standard: `pnpm new-app` scaffolds a working `render` tool, and the build fails if an app has none (opt-out only with `"mcp": false` and a reason in `platform.json`).
+- **Agents.** The platform is an MCP server with OAuth: connect Claude, ChatGPT or Cursor and let them use the tools your apps expose, such as "dither this image". Every app ships MCP tools as standard: `pnpm new-app` scaffolds a working `render` tool, and the build fails if an app has none (opt-out only with `"mcp": false` and a reason in `platform.json`). Image results come with a download link valid 24 h, and heavy renders can run as background jobs (`async: true`, up to 15 min).
 - **Consistent interface.** The dashboard uses the same design language as the apps: dark canvas, floating panels, ⌘K search, and a "Your apps" button inside every app to get back.
 
 ## Getting started
@@ -174,7 +174,7 @@ No. Members only see and open the apps of their workspaces. The app files are se
 <details>
 <summary>Where is the app data stored?</summary>
 
-In the user's browser (localStorage and IndexedDB), prefixed per app so different apps never mix. The database only stores accounts, workspaces, invites, sessions and the agents' presets.
+In the user's browser (localStorage and IndexedDB), prefixed per app so different apps never mix. The database only stores accounts, workspaces, invites, sessions, the agents' presets, and tool outputs and jobs for 24 h (download links).
 
 </details>
 

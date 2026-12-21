@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // App tool modules (apps/<slug>/tool) are bundled into .app-tools and only loaded by /mcp.
   outputFileTracingIncludes: {
     "/a/**": ["./.app-builds/**/*"],
-    "/mcp": ["./.app-tools/**/*"],
+    "/mcp": ["./.app-tools/**/*", "./lib/mcp/job-worker.mjs"],
     "/*": ["./.app-builds/manifest.json"],
   },
   // Native module (prebuilt per platform): loaded from node_modules, not bundled.

@@ -25,6 +25,9 @@ function context(presets: Record<string, Record<string, unknown>> = {}): AppTool
       throw new Error("unused");
     },
     signal: new AbortController().signal,
+    mode: "sync",
+    budgetMs: 50_000,
+    progress: () => {},
     user: { id: "u", email: "u@example.com", name: "U" },
     presets: { get: async (name) => presets[name] ?? null },
   };

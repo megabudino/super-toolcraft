@@ -8,6 +8,9 @@
  * `<slug>__<name>` to every user who can open the app. It may also export `presets`:
  * the platform then stores named presets per user and adds `<slug>__save_preset`,
  * `<slug>__list_presets` and `<slug>__delete_preset`.
+ *
+ * Every image in a result is also saved by the platform and returned as a download link
+ * (resource_link + text URL, valid 24 h), so agents can save it to disk.
  */
 
 /** JSON Schema (draft 2020-12 subset) describing the tool arguments; must be `type: "object"`. */
@@ -29,8 +32,18 @@ export type AppToolContext = {
    * GIF, AVIF). Throws an Error with a user-facing message on invalid input.
    */
   loadImage(input: unknown, options?: { maxPixels?: number }): Promise<RgbaImage>;
-  /** Aborted when the request times out or the client disconnects. */
+  /** Aborted when the time budget runs out or (sync calls) the client disconnects. */
   signal: AbortSignal;
+  /**
+   * "sync": a normal tools/call, answered in the same HTTP request (50 s budget).
+   * "async": the agent passed `async: true`; the call runs as a background job in a worker
+   * thread and the agent polls `jobs__get`. Use it to render at full quality (more samples/passes).
+   */
+  mode: "sync" | "async";
+  /** Milliseconds this call may run before `signal` aborts it. Scale quality to it. */
+  budgetMs: number;
+  /** Reports progress (0–1) and an optional short status; shown by `jobs__get`. No-op in sync mode. */
+  progress(fraction: number, message?: string): void;
   user: { id: string; email: string; name: string };
   /** The user's saved presets for this app (see `AppPresets`). */
   presets: { get(name: string): Promise<AppPresetValues | null> };
@@ -61,6 +74,11 @@ export type AppTool = {
   inputSchema: JsonSchema;
   /** MCP tool annotations (hints for clients). */
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
+  /**
+   * Async mode (`async: true`, polled with `jobs__get`): every app tool supports it. `maxMs`
+   * caps this tool's job budget below the platform's (MCP_JOB_MAX_MINUTES, default 15 min).
+   */
+  async?: { maxMs?: number };
   run(args: Record<string, unknown>, context: AppToolContext): Promise<AppToolResult>;
 };
 
