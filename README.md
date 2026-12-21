@@ -1,10 +1,12 @@
 # Super Toolcraft
 
+![Super Toolcraft: one private home for all your Toolcraft apps](brand/super-toolcraft-cover-dark.png)
+
 Disclaimer: this is an independent fork of https://github.com/pixel-point/toolcraft with no affiliation with the original authors or project.
 
-One private place for every app you build for your clients.
+One private home for all your Toolcraft apps.
 
-Super Toolcraft hosts all your apps in a **single deployment**, behind an **invite-only login**, organized in **workspaces**. Each client sees only their own apps. Adding a new app is a prompt to your AI agent and a push: no new project, no new deploy, no new domain.
+Super Toolcraft hosts all your Toolcraft apps in a **single deployment**, behind an **invite-only login**, organized in **workspaces**. Each client sees only their own apps. Adding a new app is a prompt to your AI agent and a push: no new project, no new deploy, no new domain.
 
 ## Table of contents
 
@@ -12,6 +14,7 @@ Super Toolcraft hosts all your apps in a **single deployment**, behind an **invi
 - [Getting started](#getting-started)
 - [Adding an app](#adding-an-app)
 - [Inviting people](#inviting-people)
+- [Agent presets](#agent-presets)
 - [Repository structure](#repository-structure)
 - [Commands](#commands)
 - [FAQ](#faq)
@@ -19,7 +22,7 @@ Super Toolcraft hosts all your apps in a **single deployment**, behind an **invi
 
 ## How it works
 
-- **One deploy for all apps.** Every app lives in `apps/<slug>/` and is served at `/a/<slug>/` by the Next.js host in `platform/`, deployed once on Vercel with a Turso (libSQL) database.
+- **One deploy for all apps.** Every app lives in `apps/<slug>/` and is served at `/a/<slug>/` by the Next.js host in `platform/`, deployed once on Vercel with a Turso (libSQL) database, or self-hosted with the root `Dockerfile`.
 - **Invite-only access.** The first time the instance runs, `/setup` creates the administrator. There is no sign-up page: everyone else joins through single-use invite links.
 - **Workspaces.** A workspace groups apps and people, typically one per client. Members see only the apps of the workspaces they belong to; administrators see everything.
 - **Apps stay private.** App files are never public: they are served only after checking the session and the workspace membership. App data stays in the user's browser, isolated per app.
@@ -49,7 +52,33 @@ To try it locally without Turso, run `pnpm platform:init` with no options: it us
 2. Add the environment variables `DATABASE_URL`, `DATABASE_AUTH_TOKEN` and `SETUP_TOKEN` (values in `platform/.env.local`). Optionally set `NEXT_PUBLIC_PLATFORM_NAME` to change the name shown in the interface.
 3. Deploy, then open `https://<your-domain>/setup?token=<SETUP_TOKEN>` to create the administrator.
 
-Every deploy runs the database migrations and builds all the apps.
+Every deploy runs the database migrations and builds all the apps (`platform/vercel.json`).
+
+### Self-hosting (Dokploy, Coolify, Docker)
+
+The root `Dockerfile` builds every app and the platform in one image. Vercel doesn't use it.
+
+1. Build from the repository root (build context = root). Use the private deploy repo, the one with the client apps in `apps/`.
+2. Mount a volume on `/data`. The default database is the libSQL file `file:/data/super-toolcraft.db`; set `DATABASE_URL` (and `DATABASE_AUTH_TOKEN`) to use Turso instead.
+3. Set `SETUP_TOKEN` and the other env vars on the container. `NEXT_PUBLIC_PLATFORM_NAME` is a **build arg**, baked into the bundle at build time.
+4. Expose port `3100` (`PORT` to change it), deploy, then open `https://<your-domain>/setup?token=<SETUP_TOKEN>`.
+
+```bash
+docker build -t super-toolcraft --build-arg NEXT_PUBLIC_PLATFORM_NAME="Super Toolcraft" .
+docker run -p 3100:3100 -v toolcraft-data:/data -e SETUP_TOKEN=<token> super-toolcraft
+```
+
+The container applies pending migrations at every start, before serving.
+
+### Database migrations
+
+Schema and migrations live in `platform/db/` (Drizzle): `schema.ts` and the SQL files in `platform/db/migrations/`. `platform/db/migrate.mjs` applies the pending ones; it reads `DATABASE_URL` (default `file:local.db`) and `DATABASE_AUTH_TOKEN`.
+
+- **Locally:** `pnpm db:migrate` from the root (runs in `platform/` and loads `platform/.env.local`). `pnpm platform:init` runs it too.
+- **Vercel:** every build runs `pnpm db:migrate` first; it fails if `DATABASE_URL` is missing.
+- **Docker:** every container start runs `node db/migrate.mjs` from `platform/`, the same directory as the server, so a relative `file:` URL points both at the same database.
+- **Changing the schema:** edit `platform/db/schema.ts`, then `pnpm --filter platform db:generate` to create the next migration, and commit it.
+
 
 ## Adding an app
 
@@ -89,6 +118,15 @@ Open a workspace and click **Invite**. Choose the role (member or administrator)
 
 Invite links work once and expire after 7 days. If the person already has an account, they sign in and are added to the new workspace. Pending invites can be revoked from **Members**. From **People** you can promote administrators or disable accounts, which signs them out immediately.
 
+## Agent presets
+
+An app whose `tool/index.ts` exports `presets` gets three extra MCP tools, so agents can reuse a look or setup by name:
+
+- `<slug>__save_preset { name, arguments?, app_settings? }`: `app_settings` is the JSON from the app's **Export Settings** button, so a setup tuned by hand becomes a preset; `arguments` override it. Saving an existing name (case-insensitive) replaces it.
+- `<slug>__list_presets` and `<slug>__delete_preset { name }`.
+
+Presets are **private to each user**, per app (table `app_presets`), up to 100 per user and app, 16 KB each. The app validates them with `normalize`, and its tools read them with `context.presets.get(name)`, usually via a `preset` argument; explicit arguments win. Details in [PLATFORM.md](PLATFORM.md#presets).
+
 ## Repository structure
 
 | Path | What it is |
@@ -112,7 +150,7 @@ pnpm platform:init        # First-time setup: database, env, migrations
 pnpm dev                  # Start the platform on http://localhost:3100
 pnpm new-app <slug> ...   # Create a new app in apps/<slug>
 pnpm build:apps           # Build every app under /a/<slug>/
-pnpm build                # Build all apps and the platform (what Vercel runs)
+pnpm build                # Build all apps and the platform
 pnpm db:migrate           # Apply database migrations
 pnpm test                 # Script tests and platform tests
 ```
@@ -136,7 +174,7 @@ No. Members only see and open the apps of their workspaces. The app files are se
 <details>
 <summary>Where is the app data stored?</summary>
 
-In the user's browser (localStorage and IndexedDB), prefixed per app so different apps never mix. The database only stores accounts, workspaces, invites and sessions.
+In the user's browser (localStorage and IndexedDB), prefixed per app so different apps never mix. The database only stores accounts, workspaces, invites, sessions and the agents' presets.
 
 </details>
 
