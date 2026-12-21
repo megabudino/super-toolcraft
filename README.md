@@ -1,5 +1,7 @@
 # Super Toolcraft
 
+![Super Toolcraft: one private home for all your Toolcraft apps](brand/super-toolcraft-cover-dark.png)
+
 Disclaimer: this is an independent fork of https://github.com/pixel-point/toolcraft with no affiliation with the original authors or project.
 
 One private home for all your Toolcraft apps.
