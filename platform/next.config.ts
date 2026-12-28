@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   // Native module (prebuilt per platform): loaded from node_modules, not bundled.
   serverExternalPackages: ["@napi-rs/canvas"],
   poweredByHeader: false,
+  // The UI never uses next/image (app covers and avatars are plain <img> behind auth), so the
+  // Image Optimization endpoint is turned off: /_next/image is excluded from auth in proxy.ts and
+  // is where the Next.js image RCE/SSRF advisories (GHSA-2464-fhr4-w9xw, GHSA-cjq9-62q9-8jv4) live.
+  images: { unoptimized: true },
   async headers() {
     // The consent page must never be framed (clickjacking an "Approve" click).
     return [
